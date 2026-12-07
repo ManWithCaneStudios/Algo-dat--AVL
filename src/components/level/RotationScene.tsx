@@ -10,14 +10,16 @@ type Point = { x: number; y: number };
 type Placed = Point & { node: TreeNode; spread: number };
 type Preview = { before: TreeNode; after: TreeNode; beforeShelf?: TreeNode; afterShelf?: TreeNode; from?: Map<number, Point>; rotation?: LeftRotation };
 type Drag = { kind: "rotate" | "branch"; value: number; start: Point; delta: Point; plan?: LeftRotation };
-type Slot = Point & { parent: number; side: BranchSide };
+type Slot = Point & { parent: number; side: BranchSide; width: number };
 
 function layout(tree: TreeNode | undefined, shelf = false): Map<number, Placed> {
   const result = new Map<number, Placed>();
   function visit(node: TreeNode, x: number, y: number, spread: number) {
     result.set(node.value, { node, x, y, spread });
-    if (node.left) visit(node.left, x - spread, y + (shelf ? 115 : 150), spread / 2);
-    if (node.right) visit(node.right, x + spread, y + (shelf ? 115 : 150), spread / 2);
+    // Deeper siblings keep at least 120 units apart so their seats do not overlap.
+    const childSpread = shelf ? spread / 2 : Math.max(60, spread / 2);
+    if (node.left) visit(node.left, x - spread, y + (shelf ? 115 : 150), childSpread);
+    if (node.right) visit(node.right, x + spread, y + (shelf ? 115 : 150), childSpread);
   }
   if (tree) visit(tree, shelf ? 930 : 400, shelf ? 535 : 140, shelf ? 65 : 185);
   return result;
@@ -28,7 +30,7 @@ function edges(tree: TreeNode | undefined): [number, number][] {
 }
 
 export default function RotationScene({ tree, shelf, selectedValue, locked, rotationDisabled = false, direction = "left", onRotate, onAttach, onMessage }: {
-  tree: TreeNode; shelf?: TreeNode; selectedValue?: number; locked: boolean; rotationDisabled?: boolean; direction?: RotationDirection;
+  tree: TreeNode; shelf?: TreeNode; selectedValue?: number; locked: boolean; rotationDisabled?: boolean; direction?: RotationDirection | "both";
   onRotate: (plan: LeftRotation) => void; onAttach: (tree: TreeNode, parent: number, side: BranchSide) => void; onMessage: (message: string) => void;
 }) {
   const id = useId().replaceAll(":", "");
@@ -41,9 +43,14 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
   const [progress, setProgress] = useState(0);
   const [settling, setSettling] = useState(false);
   const [selected, setSelected] = useState<number | undefined>(selectedValue);
-  const lift = direction === "left" ? liftRightChild : liftLeftChild;
-  const dragDirection = direction === "left" ? "links" : "rechts";
-  const childName = direction === "left" ? "rechte" : "linke";
+  // "both" allows left and right rotations on the same tree (double rotations).
+  const lift = direction === "left" ? liftRightChild : direction === "right" ? liftLeftChild
+    : (root: TreeNode, value: number) => liftRightChild(root, value) ?? liftLeftChild(root, value);
+  const limitMessage = direction === "both" ? "Pro Baum sind zwei Rotationen erlaubt." : "Pro Baum ist nur eine Rotation erlaubt.";
+  const dragWord = (rotation: RotationDirection) => rotation === "left" ? "links" : "rechts";
+  const wrongChildHint = direction === "both"
+    ? "Ziehe eine Kindkatze schräg nach oben auf den Platz ihres Elternknotens. Der Elternknoten ist der Drehpunkt."
+    : `Für diese Rotation ziehst du das ${direction === "left" ? "rechte" : "linke"} Kind nach ${dragWord(direction)} oben. Sein Elternknoten ist der Drehpunkt.`;
   useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
 
   const beforeTree = preview?.before ?? tree;
@@ -59,7 +66,7 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
     let x = start.x + (end.x - start.x) * progress;
     let y = start.y + (end.y - start.y) * progress;
     // Separate arcs make the rising child and descending parent readable.
-    if (preview?.rotation?.pivot === value) x += Math.sin(progress * Math.PI) * (direction === "left" ? -35 : 35);
+    if (preview?.rotation?.pivot === value) x += Math.sin(progress * Math.PI) * (preview.rotation.direction === "left" ? -35 : 35);
     if (preview?.rotation?.lifted === value) y -= Math.sin(progress * Math.PI) * 60;
     if (!preview && drag?.kind === "branch" && layout(shelf, true).has(value)) { x += drag.delta.x; y += drag.delta.y; }
     points.set(value, { ...original, x, y });
@@ -68,7 +75,10 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
   const afterEdges = [...edges(afterTree), ...edges(afterShelf)];
   const edgeKeys = new Set([...beforeEdges, ...afterEdges].map(([a, b]) => `${a}:${b}`));
   const facts = new Map([...nodeFacts(tree), ...(shelf ? nodeFacts(shelf) : [])].map(f => [f.node.value, f]));
-  const slots: Slot[] = shelf ? [...layout(tree).values()].flatMap(p => (["left", "right"] as const).filter(side => !p.node[side]).map(side => ({ parent: p.node.value, side, x: p.x + (side === "left" ? -1 : 1) * Math.max(92.5, p.spread), y: p.y + 150 }))) : [];
+  // A free spot sits exactly where the child would appear, so two spots never share a position.
+  // Spots below the fourth level are never needed for a rotation and would leave the scene.
+  const slots: Slot[] = shelf ? [...layout(tree).values()].filter(p => p.y < 140 + 3 * 150).flatMap(p => (["left", "right"] as const).filter(side => !p.node[side])
+    .map(side => ({ parent: p.node.value, side, x: p.x + (side === "left" ? -1 : 1) * p.spread, y: p.y + 150, width: p.spread < 92.5 ? 64 : 80 }))) : [];
   const baseY = Math.max(650, ...[...layout(beforeTree).values(), ...layout(afterTree).values()].map(p => p.y + 70));
   const viewHeight = Math.max(750, baseY + 40, ...slots.map(slot => slot.y + 40));
   function nearestSlot(position: Point): Slot | undefined {
@@ -106,13 +116,13 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
       const next: Drag = { kind: "branch", value, start: origin, delta: { x: 0, y: 0 } };
       dragRef.current = next; setDrag(next);
     } else {
-      if (rotationDisabled) { onMessage("Pro Baum ist nur eine Rotation erlaubt. Nutze „Rückgängig“, um einen neuen Versuch zu starten."); return; }
+      if (rotationDisabled) { onMessage(`${limitMessage} Nutze „Rückgängig“, um einen neuen Versuch zu starten.`); return; }
       const plan = lift(tree, value);
-      if (!plan) { onMessage(`Für diese Rotation ziehst du das ${childName} Kind nach ${dragDirection} oben. Sein Elternknoten ist der Drehpunkt.`); return; }
+      if (!plan) { onMessage(wrongChildHint); return; }
       dragRef.current = { kind: "rotate", value, start: origin, delta: { x: 0, y: 0 }, plan };
       setPreview({ before: tree, after: plan.tree, afterShelf: plan.shelf, rotation: plan });
       setProgress(0); progressRef.current = 0;
-      onMessage(`Katze ${plan.pivot} ist der Drehpunkt. Ziehe Katze ${value} nach ${dragDirection} oben auf ihren Platz.`);
+      onMessage(`Katze ${plan.pivot} ist der Drehpunkt. Ziehe Katze ${value} nach ${dragWord(plan.direction)} oben auf ihren Platz.`);
     }
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -156,20 +166,28 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
     } else if (!cancelled && progressRef.current >= .55) {
       animate(1, () => onRotate(current.plan!));
     } else {
-      animate(0, () => onMessage(`Noch keine Rotation: Ziehe das ${childName} Kind weiter nach ${dragDirection} oben. Der Baum ist wieder in seiner Ausgangslage.`));
+      animate(0, () => onMessage(`Noch keine Rotation: Ziehe Katze ${current.value} weiter nach ${dragWord(current.plan!.direction)} oben. Der Baum ist wieder in seiner Ausgangslage.`));
     }
   }
-  function keyboard(value: number) {
+  function keyboard(value: number, key: string) {
     if (locked || settling || dragRef.current) return;
     if (shelf) { if (value === shelf.value) { setSelected(value); onMessage("Wähle mit Tab einen freien linken oder rechten Ast und setze den Teilbaum dort mit Enter ein."); } return; }
-    if (rotationDisabled) { onMessage("Pro Baum ist nur eine Rotation erlaubt. Nutze „Rückgängig“ für einen neuen Versuch."); return; }
-    const plan = lift(tree, value);
-    if (!plan) { onMessage(`Wähle das ${childName} Kind des Drehpunkts.`); return; }
+    if (rotationDisabled) { onMessage(`${limitMessage} Nutze „Rückgängig“ für einen neuen Versuch.`); return; }
+    // With both directions allowed, ← only performs left rotations and → only right rotations.
+    const plan = direction === "both" && key === "ArrowLeft" ? liftRightChild(tree, value)
+      : direction === "both" && key === "ArrowRight" ? liftLeftChild(tree, value) : lift(tree, value);
+    if (!plan) {
+      onMessage(direction !== "both" ? `Wähle das ${direction === "left" ? "rechte" : "linke"} Kind des Drehpunkts.`
+        : key === "ArrowLeft" ? `Pfeil links dreht ein rechtes Kind nach links oben. Katze ${value} ist kein rechtes Kind.`
+          : key === "ArrowRight" ? `Pfeil rechts dreht ein linkes Kind nach rechts oben. Katze ${value} ist kein linkes Kind.`
+            : "Wähle eine Kindkatze; ihr Elternknoten wird zum Drehpunkt.");
+      return;
+    }
     setSelected(value); setPreview({ before: tree, after: plan.tree, afterShelf: plan.shelf, rotation: plan });
     animate(1, () => onRotate(plan));
   }
 
-  return <svg ref={svgRef} viewBox={`0 0 1100 ${viewHeight}`} className="rotation-scene" role="group" aria-label={`Kratzbaum für ${direction === "left" ? "Linksrotation" : "Rechtsrotation"}`} data-preview-progress={progress.toFixed(3)}>
+  return <svg ref={svgRef} viewBox={`0 0 1100 ${viewHeight}`} className="rotation-scene" role="group" aria-label={`Kratzbaum für ${direction === "left" ? "Linksrotation" : direction === "right" ? "Rechtsrotation" : "Doppelrotation"}`} data-preview-progress={progress.toFixed(3)}>
     <defs>
       <pattern id={`${id}-rope`} width="22" height="14" patternUnits="userSpaceOnUse"><rect width="22" height="14" fill="#e7bc8e" /><path d="M0 3 Q11 13 22 3" fill="none" stroke="#c7986b" strokeWidth="1.2" /></pattern>
       <filter id={`${id}-glow`} x="-40%" y="-30%" width="180%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="4" floodColor="#e8b72e" /></filter>
@@ -202,9 +220,9 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
       data-drop-parent={slot.parent} data-drop-side={slot.side}
       onClick={event => { if (!locked && !settling) attach(Number(event.currentTarget.dataset.dropParent), event.currentTarget.dataset.dropSide as BranchSide); }}
       onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); attach(Number(event.currentTarget.dataset.dropParent), event.currentTarget.dataset.dropSide as BranchSide); } }}>
-      <rect x={slot.x - 40} y={slot.y - 108} width="80" height="126" rx="14" fill={hoverSlot === slot ? "#cbd0b8" : "#faf6ecbb"} stroke="#a7b6a1" strokeWidth="2" strokeDasharray="6 5" />
+      <rect x={slot.x - slot.width / 2} y={slot.y - 108} width={slot.width} height="126" rx="14" fill={hoverSlot === slot ? "#cbd0b8" : "#faf6ecbb"} stroke="#a7b6a1" strokeWidth="2" strokeDasharray="6 5" />
       <text x={slot.x} y={slot.y - 52} textAnchor="middle" fontSize="24" fill="#52604d" pointerEvents="none">+</text>
-      <rect x={slot.x - 37} y={slot.y} width="74" height="14" rx="7" fill="#faf6ec" stroke="#a7b6a1" strokeDasharray="5 4" />
+      <rect x={slot.x - slot.width / 2 + 3} y={slot.y} width={slot.width - 6} height="14" rx="7" fill="#faf6ec" stroke="#a7b6a1" strokeDasharray="5 4" />
     </g>)}
     {preview?.rotation && <g opacity={1 - progress} pointerEvents="none"><circle cx={layout(tree).get(preview.rotation.pivot)!.x} cy={layout(tree).get(preview.rotation.pivot)!.y - 55} r="64" fill="none" stroke="#8a9c37" strokeWidth="3" strokeDasharray="7 5" /></g>}
     {[...points].map(([value, p]) => {
@@ -216,9 +234,9 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
         role="button" tabIndex={canDrag ? 0 : -1} aria-disabled={!canDrag} aria-label={onShelf && shelf?.value === value ? `Ast ab Katze ${value} ziehen` : `Katze ${value} rotieren`}
         style={{ cursor: canDrag ? "grab" : "default", touchAction: "none" }}
         onPointerDown={event => start(value, event)} onPointerMove={move} onPointerUp={event => release(event)} onPointerCancel={event => release(event, true)}
-        onKeyDown={event => { if (event.key === "Enter" || event.key === (direction === "left" ? "ArrowLeft" : "ArrowRight") || event.key === " ") { event.preventDefault(); keyboard(value); } }}>
+        onKeyDown={event => { if (event.key === "Enter" || event.key === " " || (direction !== "right" && event.key === "ArrowLeft") || (direction !== "left" && event.key === "ArrowRight")) { event.preventDefault(); keyboard(value, event.key); } }}>
         <rect x="-58" y="-130" width="116" height="150" fill="transparent" />
-        <image href={catFront.src} x="-50" y="-126" width="100" height="128" filter={highlighted ? `url(#${id}-glow)` : undefined} />
+        <image href={catFront.src} x="-50" y="-126" width="100" height="128" filter={highlighted ? `url(#${id}-glow)` : undefined} preserveAspectRatio="xMidYMax meet" />
         <rect x="-55" width="110" height="18" rx="9" fill="#e7bc8e" stroke="#44372c" strokeWidth="2" />
         <circle cx="-2" cy="-40" r="12.5" fill="#fff8e9" stroke={highlighted ? "#b5c646" : "#2f4a3b"} strokeWidth="1.7" />
         <rect x="-4.2" y="-57" width="4.4" height="8" rx="2" fill="#e9b52b" stroke="#6b4618" />

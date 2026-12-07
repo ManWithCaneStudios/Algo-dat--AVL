@@ -7,6 +7,7 @@ import { nodeFacts } from "@/lib/tutorial-exercises";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
+import LeftRightRotationChallenge from "./LeftRightRotationChallenge";
 
 function rotationInfo(direction: RotationDirection) {
   return direction === "left"
@@ -40,9 +41,9 @@ export default function RotationChallenge({ direction = "left", initialRound = 0
   const [nextLevel, setNextLevel] = useState(false);
   function next() {
     if (round < rotationRounds.length - 1) setRound(value => value + 1);
-    else if (direction === "left") setNextLevel(true);
+    else setNextLevel(true);
   }
-  if (nextLevel) return <RotationChallenge direction="right" />;
+  if (nextLevel) return direction === "left" ? <RotationChallenge direction="right" /> : <LeftRightRotationChallenge />;
   return <RotationRound direction={direction} key={round} initialTree={rotationRounds[round]} round={round} onNext={next} onPrevious={() => setRound(value => value - 1)} />;
 }
 
@@ -84,10 +85,7 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
     if (imbalance) {
       setResult("error"); setMessage(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${imbalance.rightHeight - imbalance.leftHeight}. Mache die Rotation rückgängig und wähle für deinen neuen Versuch den passenden Drehpunkt.`); return;
     }
-    if (direction === "right" && round === 2) {
-      setResult("success");
-      setMessage("Richtig! Level 6 ist abgeschlossen. Hier geht es weiter, sobald Level 7 verfügbar ist.");
-    } else onNext();
+    onNext();
   }
   return <LevelScreen level={info.level} title={info.title} tutorialSteps={steps} showTutorialInitially={round === 0} wideWorkspace
     devBackHref={info.back} onDevBack={round > 0 ? onPrevious : undefined} onDevSkip={onNext} onConfirm={confirm} confirmDisabled={!!state.shelf || state.moves === 0 || result === "success"}

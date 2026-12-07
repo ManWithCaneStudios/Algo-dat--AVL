@@ -17,6 +17,20 @@ const rotationTemplates: TreeNode[] = [
   { value: 40, left: { value: 20 }, right: { value: 80, left: { value: 60, right: { value: 70 } }, right: { value: 100, right: { value: 110 } } } },
 ];
 
+// Left-right knicks: root BF −2, left child BF +1. Mirrored they become right-left knicks.
+const doubleRotationTemplates: TreeNode[] = [
+  { value: 30, left: { value: 10, right: { value: 20 } } },
+  { value: 50, left: { value: 20, left: { value: 10 }, right: { value: 40, left: { value: 30 } } }, right: { value: 60 } },
+  { value: 60, left: { value: 20, left: { value: 10 }, right: { value: 40, left: { value: 30 }, right: { value: 50 } } }, right: { value: 80 } },
+];
+
+// Binary but not a search tree (two cats swapped) and right-heavy: one rotation balances it,
+// yet the search for the target still fails until the swapped cats are exchanged back.
+const chaosTemplate: { tree: TreeNode; target: number } = {
+  target: 45,
+  tree: { value: 30, left: { value: 10 }, right: { value: 60, left: { value: 80 }, right: { value: 45, right: { value: 90 } } } },
+};
+
 // Mirroring plus reversed value ranks preserves ordering violations and balance.
 export function createExerciseSet(seed: number) {
   let state = seed >>> 0;
@@ -48,6 +62,10 @@ export function createExerciseSet(seed: number) {
     }),
     rotationRounds: rotationTemplates.map(tree => variant(tree, false).tree),
     rightRotationRounds: rotationTemplates.map(tree => variant(tree, true).tree),
+    leftRightRotationRounds: doubleRotationTemplates.map(tree => variant(tree, false).tree),
+    rightLeftRotationRounds: doubleRotationTemplates.map(tree => variant(tree, true).tree),
+    freeroamSeed: Math.floor(random() * 2147483647),
+    chaosChallenge: (() => { const v = variant(chaosTemplate.tree); return { tree: v.tree, target: v.value(chaosTemplate.target) }; })(),
   };
 }
 

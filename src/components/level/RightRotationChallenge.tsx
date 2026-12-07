@@ -2,6 +2,6 @@
 
 import RotationChallenge from "./RotationChallenge";
 
-export default function RightRotationChallenge() {
-  return <RotationChallenge direction="right" />;
+export default function RightRotationChallenge({ initialRound = 0 }: { initialRound?: number }) {
+  return <RotationChallenge direction="right" initialRound={initialRound} />;
 }

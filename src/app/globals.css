@@ -197,3 +197,12 @@ body {
   .challenge-workspace { height: auto; grid-template-rows: auto 360px auto; }
   .challenge-result { max-height: none; }
 }
+
+/* Level 10: an unbalanced scratching post sways gently */
+@keyframes freeroam-wobble {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-0.8deg); }
+  75% { transform: rotate(0.8deg); }
+}
+.freeroam-wobble { animation: freeroam-wobble 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: reduce) { .freeroam-wobble { animation: none; } }

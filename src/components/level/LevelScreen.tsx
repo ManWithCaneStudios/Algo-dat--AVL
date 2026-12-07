@@ -8,6 +8,10 @@ import LevelBackground from "./LevelBackground";
 import TaskPanel from "./TaskPanel";
 import TutorialDialog from "./TutorialDialog";
 
+// Bleibt über Runden und Level hinweg erhalten, solange die App offen ist:
+// Wer die Aufgabe einklappt, muss das nicht in jedem Level erneut tun.
+let rememberedTaskOpen = true;
+
 type LevelScreenProps = {
   level: number;
   title: string;
@@ -68,6 +72,11 @@ export default function LevelScreen({
 }: LevelScreenProps) {
   const router = useRouter();
   const [tutorialOpen, setTutorialOpen] = useState(showTutorialInitially && tutorialSteps.length > 0);
+  const [taskOpen, setTaskOpenState] = useState(() => rememberedTaskOpen);
+  function setTaskOpen(open: boolean) {
+    rememberedTaskOpen = open;
+    setTaskOpenState(open);
+  }
 
   return (
     <main className="relative isolate flex flex-1 flex-col text-ink lg:h-dvh lg:overflow-hidden">
@@ -108,14 +117,15 @@ export default function LevelScreen({
       </h1>
 
       {/* Aufgabe */}
-      <TaskPanel className={`mx-4 mt-4 lg:absolute lg:left-[calc(35*var(--u))] lg:top-[max(84px,calc(196*var(--u)))] lg:m-0 lg:h-(--lvl-panel-h) lg:w-(--lvl-panel-w) ${taskClassName}`}>
+      <TaskPanel open={taskOpen} onOpenChange={setTaskOpen} className={`mx-4 mt-4 lg:absolute lg:left-[calc(35*var(--u))] lg:top-[max(84px,calc(196*var(--u)))] lg:m-0 ${taskOpen ? "lg:h-(--lvl-panel-h) lg:w-(--lvl-panel-w)" : "lg:w-(--lvl-panel-head)"} ${taskClassName}`}>
         {task}
       </TaskPanel>
 
       {/* Arbeitsbereich */}
       <section
         aria-label="Arbeitsbereich"
-        className={`relative mx-4 mt-4 min-h-[40vh] flex-1 lg:absolute lg:top-[max(84px,calc(150*var(--u)))] lg:bottom-[max(84px,calc(140*var(--u)))] lg:m-0 lg:min-h-0 ${wideWorkspace ? "lg:left-[calc(555*var(--u))] lg:right-[calc(200*var(--u))]" : "lg:inset-x-[calc(555*var(--u))]"}`}
+        // Bei eingeklappter Aufgabe rückt der Arbeitsbereich nach links und bekommt den frei gewordenen Platz.
+        className={`relative mx-4 mt-4 min-h-[40vh] flex-1 lg:absolute lg:top-[max(84px,calc(150*var(--u)))] lg:bottom-[max(84px,calc(140*var(--u)))] lg:m-0 lg:min-h-0 lg:transition-[left] lg:duration-300 lg:ease-out motion-reduce:transition-none ${taskOpen ? "lg:left-[calc(555*var(--u))]" : "lg:left-[calc(70*var(--u)+var(--lvl-panel-head))]"} ${wideWorkspace ? "lg:right-[calc(200*var(--u))]" : "lg:right-[calc(555*var(--u))]"}`}
       >
         {children}
       </section>
