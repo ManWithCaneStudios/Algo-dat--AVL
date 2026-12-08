@@ -128,14 +128,14 @@ export default function FreeroamChallenge() {
     { label: "Ablage leer", ok: state.inventory.length === 0 },
   ];
 
-  return <LevelScreen level={10} title="Freies Spiel" tutorialSteps={steps} wideWorkspace confirmLabel="Prüfen"
+  return <LevelScreen level={12} title="Freies Spiel" tutorialSteps={steps} wideWorkspace confirmLabel="Prüfen"
     onConfirm={check} confirmDisabled={searching}
     undoDisabled={!history.length || searching} onUndo={() => {
       if (!history.length) return;
       stopSearch(); setState(history[history.length - 1]); setHistory(previous => previous.slice(0, -1)); setScene(previous => previous + 1);
       setWarning(false); setMessage("Letzten Schritt rückgängig gemacht.");
     }}
-    devBackHref="/tutorial?part=9"
+    devBackHref="/tutorial?part=11"
     task={<div className="space-y-3 text-sm leading-relaxed">
       <p className="text-base font-extrabold">10 · Dein eigener Kratzbaum</p>
       <ul className="space-y-1 rounded-xl bg-blush p-3">

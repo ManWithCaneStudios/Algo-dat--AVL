@@ -11,8 +11,8 @@ import LeftRightRotationChallenge from "./LeftRightRotationChallenge";
 
 function rotationInfo(direction: RotationDirection) {
   return direction === "left"
-    ? { level: 5, title: "Linksrotation", drag: "links", child: "rechte", inner: "linker", attachSide: "right" as const, attachName: "rechts", arrow: "←", back: "/tutorial?part=4.3" }
-    : { level: 6, title: "Rechtsrotation", drag: "rechts", child: "linke", inner: "rechter", attachSide: "left" as const, attachName: "links", arrow: "→", back: "/tutorial?part=5.3" };
+    ? { level: 7, title: "Linksrotation", drag: "links", child: "rechte", inner: "linker", attachSide: "right" as const, attachName: "rechts", arrow: "←", back: "/tutorial?part=6.3" }
+    : { level: 8, title: "Rechtsrotation", drag: "rechts", child: "linke", inner: "rechter", attachSide: "left" as const, attachName: "links", arrow: "→", back: "/tutorial?part=7.3" };
 }
 function tutorialSteps(direction: RotationDirection, round: number) {
   const info = rotationInfo(direction);

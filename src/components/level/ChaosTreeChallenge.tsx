@@ -17,7 +17,7 @@ const sideName = (side: BranchSide) => side === "left" ? "links" : "rechts";
 
 const rotateSteps = (target: number) => [
   `Oh je, ein Notfall! Dieser Kratzbaum wackelt gefährlich. Irgendwo darin sitzt Katze ${target}, und die anderen Katzen wollen sie besuchen. Bevor wir sie suchen, muss der Baum wieder sicher stehen.`,
-  "Prüfe zuerst die Balancefaktoren: Welche Katze ist aus dem Gleichgewicht, und zu welcher Seite neigt sich der Baum? Wähle dann die passende Rotation, so wie du es in den Leveln 5 bis 8 gelernt hast.",
+  "Prüfe zuerst die Balancefaktoren: Welche Katze ist aus dem Gleichgewicht, und zu welcher Seite neigt sich der Baum? Wähle dann die passende Rotation, so wie du es in den Leveln 7 bis 10 gelernt hast.",
   "Ziehe die passende Kindkatze schräg nach oben. Wartet danach ein Ast auf der Ablage, setze ihn an den richtigen freien Platz. Du hast bis zu zwei Rotationen, mit „Rückgängig“ kannst du neu ansetzen.",
   `Ist der Baum ausgeglichen, klicke auf „Suchen“. Dann machen sich die Katzen auf den Weg zu Katze ${target}.`,
 ];
@@ -118,7 +118,7 @@ export default function ChaosTreeChallenge() {
     runSearch(tree, (found, searched) => {
       if (found && isSearchTree(tree)) {
         setPhase("done");
-        setMessage(`Geschafft! Katze ${target} wurde gefunden. Jetzt ist der Kratzbaum ausgeglichen und ein Suchbaum, also ein gültiger AVL-Baum. Level 9 ist abgeschlossen.`);
+        setMessage(`Geschafft! Katze ${target} wurde gefunden. Jetzt ist der Kratzbaum ausgeglichen und ein Suchbaum, also ein gültiger AVL-Baum. Level 11 ist abgeschlossen.`);
       } else {
         setError(true);
         setMessage(found
@@ -133,7 +133,7 @@ export default function ChaosTreeChallenge() {
   const badges = Object.fromEntries(nodeFacts(tree).map(f => [f.node.value, `BF ${f.bf > 0 ? "+" : ""}${f.bf}`]));
   const balancedSearchFailed = phase === "search" && !searching;
 
-  return <LevelScreen key={inSwap ? "swap" : "rotate"} level={9} title="Der Chaos-Kratzbaum" tutorialSteps={inSwap ? swapSteps(target) : rotateSteps(target)} wideWorkspace
+  return <LevelScreen key={inSwap ? "swap" : "rotate"} level={11} title="Der Chaos-Kratzbaum" tutorialSteps={inSwap ? swapSteps(target) : rotateSteps(target)} wideWorkspace
     confirmLabel="Suchen" confirmDisabled={searching || phase === "done" || phase === "search" || (phase === "rotate" && !!state.shelf)}
     onConfirm={() => phase === "rotate" ? checkBalance() : phase === "swap" ? searchAfterSwap() : undefined}
     undoDisabled={searching || (phase === "rotate" ? !history.length : phase === "swap" ? !swapHistory.length : true)}
@@ -147,7 +147,7 @@ export default function ChaosTreeChallenge() {
         setMessage("Letzten Tausch rückgängig gemacht. Prüfe den Baum mit „Suchen“.");
       }
     }}
-    devBackHref="/tutorial?part=8.3" onDevSkip={() => { window.clearInterval(timer.current); setSearching(false); setPath([]); if (phase === "rotate" || phase === "search") setPhase("swap"); else setNextLevel(true); }}
+    devBackHref="/tutorial?part=10.3" onDevSkip={() => { window.clearInterval(timer.current); setSearching(false); setPath([]); if (phase === "rotate" || phase === "search") setPhase("swap"); else setNextLevel(true); }}
     task={<div className="space-y-3 text-sm leading-relaxed">
       <p className="text-base font-extrabold">9.{inSwap ? 2 : 1} · {inSwap ? "Die Reihenfolge wiederherstellen" : "Den Kratzbaum ausgleichen"}</p>
       <p>Finde Katze <strong>{target}</strong>.</p>
@@ -183,7 +183,7 @@ export default function ChaosTreeChallenge() {
         <p>{message}</p>
         {balancedSearchFailed && <button type="button" onClick={() => { setPath([]); setError(false); setScene(value => value + 1); setPhase("swap"); setMessage("Stelle die Suchbaumordnung durch Tauschen wieder her und klicke dann auf „Suchen“."); }}
           className="mt-2 rounded-xl bg-forest px-4 py-2 font-bold text-cream-light hover:bg-forest-dark">Was ist da los?</button>}
-        {phase === "done" && <button type="button" onClick={() => setNextLevel(true)} className="mt-2 rounded-xl bg-forest px-4 py-2 font-bold text-cream-light hover:bg-forest-dark">Weiter zu Level 10</button>}
+        {phase === "done" && <button type="button" onClick={() => setNextLevel(true)} className="mt-2 rounded-xl bg-forest px-4 py-2 font-bold text-cream-light hover:bg-forest-dark">Weiter zu Level 12</button>}
       </div>
     </div>
   </LevelScreen>;

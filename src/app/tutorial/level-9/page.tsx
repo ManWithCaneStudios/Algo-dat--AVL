@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import ChaosTreeChallenge from "@/components/level/ChaosTreeChallenge";
+import LeftRightRotationChallenge from "@/components/level/LeftRightRotationChallenge";
 import TutorialSession from "@/components/level/TutorialSession";
 
 export default function LevelNinePage() {
-  return <Suspense fallback={<p className="m-auto p-8">Kratzbäume werden vorbereitet …</p>}><TutorialSession><ChaosTreeChallenge /></TutorialSession></Suspense>;
+  return <Suspense fallback={<p className="m-auto p-8">Kratzbäume werden vorbereitet …</p>}><TutorialSession><LeftRightRotationChallenge /></TutorialSession></Suspense>;
 }

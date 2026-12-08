@@ -7,7 +7,7 @@ import type { TreeNode } from "@/lib/search-tree";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import SearchTree from "./SearchTree";
-import LeftRotationChallenge from "./LeftRotationChallenge";
+import InsertChallenge from "./InsertChallenge";
 
 const steps = [
   "Um herauszufinden, ob ein Suchbaum die AVL-Balancebedingung erfüllt, nutzen die Katzen den Balancefaktor. Er zeigt an, wie sich die Höhen des linken und rechten Teilbaums eines Knotens unterscheiden. Mit seiner Hilfe können unausgeglichene Stellen im Baum schnell erkannt werden.",
@@ -27,7 +27,7 @@ export default function BalanceFactorChallenge({ initialRound = 0 }: { initialRo
   const [complete, setComplete] = useState(false);
   const [showValues, setShowValues] = useState(false);
   const [nextLevel, setNextLevel] = useState(false);
-  if (nextLevel) return <LeftRotationChallenge />;
+  if (nextLevel) return <InsertChallenge />;
   if (complete) {
     const tree = balanceRounds[2].tree;
     const facts = nodeFacts(tree);

@@ -21,8 +21,8 @@ const rotationName = (direction: RotationDirection) => direction === "left" ? "L
 
 function kindInfo(kind: DoubleRotationKind) {
   return kind === "left-right"
-    ? { level: 7, title: "Links-Rechts-Rotation", first: "left" as const, second: "right" as const, lean: "links", other: "rechts", childAdj: "linke", childAdjN: "linkes", branch: "linken", topBF: "−2", childBF: "+1", back: "/tutorial?part=6.3" }
-    : { level: 8, title: "Rechts-Links-Rotation", first: "right" as const, second: "left" as const, lean: "rechts", other: "links", childAdj: "rechte", childAdjN: "rechtes", branch: "rechten", topBF: "+2", childBF: "−1", back: "/tutorial?part=7.3" };
+    ? { level: 9, title: "Links-Rechts-Rotation", first: "left" as const, second: "right" as const, lean: "links", other: "rechts", childAdj: "linke", childAdjN: "linkes", branch: "linken", topBF: "−2", childBF: "+1", back: "/tutorial?part=8.3" }
+    : { level: 10, title: "Rechts-Links-Rotation", first: "right" as const, second: "left" as const, lean: "rechts", other: "links", childAdj: "rechte", childAdjN: "rechtes", branch: "rechten", topBF: "+2", childBF: "−1", back: "/tutorial?part=9.3" };
 }
 type Info = ReturnType<typeof kindInfo>;
 
@@ -46,7 +46,7 @@ function tutorialSteps(kind: DoubleRotationKind, round: number, k: Knick) {
       : "Der letzte Kratzbaum in diesem Level: Die Katze im Knick hat zwei Äste. Bei jedem der beiden Schritte landet einer davon auf der Ablage und braucht einen neuen Platz.";
   return [
     first,
-    `Achte auf die Vorzeichen: Neigt sich der Baum nach ${info.lean} (BF ${info.topBF}), sein ${info.childAdjN} Kind aber nach ${info.other} (BF ${info.childBF}), reicht eine einfache ${rotationName(info.second)} nicht. Sie schiebt den Knick nur auf die andere Seite, und der Baum kippt nach ${info.other}. Bei gleichen Vorzeichen wie in Level 5 und 6 genügt eine Drehung.`,
+    `Achte auf die Vorzeichen: Neigt sich der Baum nach ${info.lean} (BF ${info.topBF}), sein ${info.childAdjN} Kind aber nach ${info.other} (BF ${info.childBF}), reicht eine einfache ${rotationName(info.second)} nicht. Sie schiebt den Knick nur auf die andere Seite, und der Baum kippt nach ${info.other}. Bei gleichen Vorzeichen wie in Level 7 und 8 genügt eine Drehung.`,
     `Die Lösung ist die ${info.title}, ihr Name verrät die Reihenfolge. Schritt 1: Ziehe die Enkelkatze${show(k.grandchild)} nach ${word(info.first)} oben. Das ${info.childAdj} Kind${show(k.child)} ist der Drehpunkt und rückt nach ${word(info.first)} unten. Damit ist der Knick begradigt.`,
     `Schritt 2: Ziehe dieselbe Katze nach ${word(info.second)} oben. Die oberste Katze${show(k.top)} ist jetzt der Drehpunkt und rückt nach ${word(info.second)} unten. Danach sitzt die frühere Enkelkatze ganz oben, und der Kratzbaum steht wieder gerade.`,
     "Hat die aufsteigende Katze einen Ast, wartet er wie in den letzten Leveln auf der Ablage. Ziehe ihn als Ganzes an einen freien Platz. Pro Baum sind zwei Rotationen erlaubt; mit „Rückgängig“ setzt du einen Schritt zurück. „Bestätigen“ prüft am Ende alles. Mit der Tastatur: Kindkatze fokussieren und Pfeil links, Pfeil rechts oder Enter drücken.",

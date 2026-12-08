@@ -1,3 +1,4 @@
+import { replaceNode } from "./tree-edit";
 import { categoryTrees, errorTrees, exampleTrees, pathChallenges, repairChallenge, type TreeNode, treeHeight } from "./search-tree";
 
 export function nodeFacts(tree: TreeNode): { node: TreeNode; left: number; right: number; bf: number }[] {
@@ -30,6 +31,51 @@ const chaosTemplate: { tree: TreeNode; target: number } = {
   target: 45,
   tree: { value: 30, left: { value: 10 }, right: { value: 60, left: { value: 80 }, right: { value: 45, right: { value: 90 } } } },
 };
+
+/** One tree of the insertion and deletion levels. `mark` adds a step: tap the cats whose balance changed or that broke the AVL rule. */
+export type EditTemplate = { tree: TreeNode; value: number; followPath?: boolean; mark?: "changed" | "unbalanced"; noMirror?: boolean };
+const t = (value: number, left?: TreeNode, right?: TreeNode): TreeNode => ({ value, ...(left ? { left } : {}), ...(right ? { right } : {}) });
+
+// Level 5 · Insertion. The trees show the state AFTER inserting `value` (a leaf); the level starts without it.
+const insertTemplates: EditTemplate[][] = [
+  // 5.1 Follow the search path, then seat the new cat.
+  [
+    { tree: t(50, t(30, t(20), t(40)), t(70, t(60, undefined, t(65)), t(80))), value: 65, followPath: true },
+    { tree: t(40, t(20, t(10), t(30, t(25))), t(60, undefined, t(70))), value: 25, followPath: true },
+    { tree: t(30, t(15, t(10), t(20)), t(45, t(40), t(50, undefined, t(55)))), value: 55, followPath: true },
+  ],
+  // 5.2 Which balance factors change? Two seats, one seat, and every seat up to the root.
+  [
+    { tree: t(40, t(20, t(10), t(30)), t(60, undefined, t(70))), value: 70, mark: "changed" },
+    { tree: t(40, t(20, t(10), t(30)), t(60, t(50), t(70))), value: 70, mark: "changed" },
+    { tree: t(50, t(30, t(20), t(40, undefined, t(45))), t(70, t(60), t(80))), value: 45, mark: "changed" },
+  ],
+  // 5.3 Extreme cases: one new cat breaks the AVL rule, up to the root.
+  [
+    { tree: t(30, t(20, t(10))), value: 10, mark: "unbalanced" },
+    { tree: t(40, t(20, t(10, t(5)))), value: 5, mark: "unbalanced" },
+  ],
+];
+
+// Level 6 · Deletion. The trees show the state BEFORE deleting `value`.
+const deleteTemplates: EditTemplate[][] = [
+  // 6.1 A leaf: without consequences, then one that tips a borderline parent.
+  [
+    { tree: t(40, t(20, t(10), t(30)), t(60, t(50), t(70))), value: 70 },
+    { tree: t(20, t(10), t(30, t(25))), value: 10, mark: "unbalanced" },
+  ],
+  // 6.2 One child moves up with its whole branch.
+  [
+    { tree: t(20, t(10), t(30, undefined, t(40))), value: 30 },
+    { tree: t(40, t(20, t(10, undefined, t(15)))), value: 10, mark: "changed" },
+  ],
+  // 6.3 Two children: the successor takes the seat. Never mirrored: the successor is always
+  // found on the right, so a mirrored tree would turn the deep successor into a harmless leaf.
+  [
+    { tree: t(20, t(10), t(30, t(25), t(40))), value: 30, noMirror: true },
+    { tree: t(50, t(30, t(20), t(40, t(35)))), value: 30, mark: "changed", noMirror: true },
+  ],
+];
 
 // Mirroring plus reversed value ranks preserves ordering violations and balance.
 export function createExerciseSet(seed: number) {
@@ -66,6 +112,15 @@ export function createExerciseSet(seed: number) {
     rightLeftRotationRounds: doubleRotationTemplates.map(tree => variant(tree, true).tree),
     freeroamSeed: Math.floor(random() * 2147483647),
     chaosChallenge: (() => { const v = variant(chaosTemplate.tree); return { tree: v.tree, target: v.value(chaosTemplate.target) }; })(),
+    // Added last so that the random numbers of all earlier levels stay as they were.
+    insertRounds: insertTemplates.map(step => step.map(({ tree, value, ...rest }) => {
+      const v = variant(tree);
+      return { ...rest, tree: replaceNode(v.tree, v.value(value)), value: v.value(value) };
+    })),
+    deleteRounds: deleteTemplates.map(step => step.map(({ tree, value, noMirror, ...rest }) => {
+      const v = variant(tree, noMirror ? false : undefined);
+      return { ...rest, tree: v.tree, value: v.value(value) };
+    })),
   };
 }
 
