@@ -5,6 +5,7 @@ import { RefreshCw, RotateCcw, Search } from "lucide-react";
 import { explainTree, findImbalance, isSearchTree, traceSearch } from "@/lib/search-tree";
 import type { BranchSide } from "@/lib/rotation";
 import { attachInventory, generateFreeroam, insertBasket, removeCat, rotateUp, swapCats, treeValues, type FreeroamState } from "@/lib/freeroam";
+import { completeLevel } from "@/lib/progress";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import FreeroamScene from "./FreeroamScene";
@@ -106,6 +107,8 @@ export default function FreeroamChallenge() {
       imbalance && `Katze ${imbalance.value} ist aus dem Gleichgewicht: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${imbalance.rightHeight - imbalance.leftHeight}. Eine passende Rotation hilft.`,
     ].filter(Boolean) as string[];
     setWarning(problems.length > 0);
+    // Freies Spiel counts as finished once the player built (changed) a valid AVL tree.
+    if (!problems.length && history.length) completeLevel(12);
     setMessage(problems.length ? problems.join(" ") : `Perfekt! Dein Kratzbaum mit ${treeValues(state.tree).length} Katzen ist ein gültiger AVL-Baum: richtig sortiert und überall im Gleichgewicht. Die Katzen schnurren zufrieden.`);
   }
   function reset() {
@@ -137,7 +140,7 @@ export default function FreeroamChallenge() {
     }}
     devBackHref="/tutorial?part=11"
     task={<div className="space-y-3 text-sm leading-relaxed">
-      <p className="text-base font-extrabold">10 · Dein eigener Kratzbaum</p>
+      <p className="text-base font-extrabold">12 · Dein eigener Kratzbaum</p>
       <ul className="space-y-1 rounded-xl bg-blush p-3">
         <li><strong>Einfügen:</strong> Katze aus dem Korb auf einen freien Platz (+) ziehen</li>
         <li><strong>Löschen:</strong> Katze in die Transportbox ziehen</li>

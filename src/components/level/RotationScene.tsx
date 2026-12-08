@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEv
 import type { TreeNode } from "@/lib/search-tree";
 import { attachBranch, liftLeftChild, liftRightChild, type LeftRotation, type BranchSide, type RotationDirection } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
+import { useSettings } from "@/lib/settings";
 import catFront from "../../../public/assets/cat-front.png";
 
 type Point = { x: number; y: number };
@@ -38,6 +39,7 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
   const frameRef = useRef(0);
   const dragRef = useRef<Drag | undefined>(undefined);
   const progressRef = useRef(0);
+  const { showBalance } = useSettings();
   const [drag, setDrag] = useState<Drag>();
   const [preview, setPreview] = useState<Preview>();
   const [progress, setProgress] = useState(0);
@@ -241,7 +243,7 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
         <circle cx="-2" cy="-40" r="12.5" fill="#fff8e9" stroke={highlighted ? "#b5c646" : "#2f4a3b"} strokeWidth="1.7" />
         <rect x="-4.2" y="-57" width="4.4" height="8" rx="2" fill="#e9b52b" stroke="#6b4618" />
         <text x="-2" y="-39" textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="800" fill="#263d31">{value}</text>
-        {!preview && bf !== undefined && <g pointerEvents="none"><rect x="-37" y="21" width="74" height="25" rx="8" fill={Math.abs(bf) > 1 ? "#f7ddc4" : "#faf6ec"} stroke="#cbd0b8" /><text x="0" y="39" textAnchor="middle" fontSize="16" fontWeight="700" fill="#263d31">BF {bf > 0 ? "+" : ""}{bf}</text></g>}
+        {!preview && showBalance && bf !== undefined && <g pointerEvents="none"><rect x="-37" y="21" width="74" height="25" rx="8" fill={Math.abs(bf) > 1 ? "#f7ddc4" : "#faf6ec"} stroke="#cbd0b8" /><text x="0" y="39" textAnchor="middle" fontSize="16" fontWeight="700" fill="#263d31">BF {bf > 0 ? "+" : ""}{bf}</text></g>}
       </g>;
     })}
   </svg>;

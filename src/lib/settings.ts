@@ -1,0 +1,25 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { createStore } from "./store";
+
+export type Settings = {
+  /** Master volume for music and sounds, 0–100 */
+  volume: number;
+  music: boolean;
+  /** Balance factors are calculated and shown automatically from level 5 on */
+  showBalance: boolean;
+  /** The mentor cat opens her explanation automatically at the start of each part */
+  hints: boolean;
+};
+
+export const DEFAULT_SETTINGS: Settings = { volume: 70, music: true, showBalance: true, hints: true };
+const store = createStore<Settings>("avl-settings-v1", DEFAULT_SETTINGS);
+
+export function useSettings(): Settings {
+  return useSyncExternalStore(store.subscribe, store.get, store.getServer);
+}
+export function getSettings(): Settings { return store.get(); }
+export function updateSettings(change: Partial<Settings>) { store.set({ ...store.get(), ...change }); }
+export function resetSettings() { store.set(DEFAULT_SETTINGS); }
+export const subscribeSettings = store.subscribe;

@@ -206,3 +206,63 @@ body {
 }
 .freeroam-wobble { animation: freeroam-wobble 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
 @media (prefers-reduced-motion: reduce) { .freeroam-wobble { animation: none; } }
+
+/* Menu screens: a thick, rounded scrollbar in the colours of the game */
+.paw-scroll::-webkit-scrollbar { width: 14px; }
+.paw-scroll::-webkit-scrollbar-track { background: var(--color-sand); border-radius: 999px; margin-block: 8px; }
+.paw-scroll::-webkit-scrollbar-thumb { background: var(--color-sage); border: 3px solid var(--color-sand); border-radius: 999px; }
+.paw-scroll::-webkit-scrollbar-thumb:hover { background: var(--color-forest); }
+@supports not selector(::-webkit-scrollbar) {
+  .paw-scroll { scrollbar-width: thin; scrollbar-color: var(--color-sage) var(--color-sand); }
+}
+
+/* Volume slider: the invisible native thumb is as big as the paw, so a click lands where the paw is */
+.paw-range { appearance: none; -webkit-appearance: none; background: transparent; margin: 0; }
+.paw-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 2em; height: 2em; }
+.paw-range::-moz-range-thumb { width: 2em; height: 2em; border: 0; }
+
+/* Level selection: the sisal trunk behind the seats of a chapter */
+.level-trunk::before {
+  content: "";
+  position: absolute;
+  top: calc(-1 * max(8px, 14 * var(--u)));
+  bottom: 0;
+  left: calc(max(40px, 64 * var(--u)) / 2 - 8px);
+  width: 16px;
+  border-inline: 2.5px solid var(--color-outline);
+  background: repeating-linear-gradient(180deg, var(--color-wood) 0 11px, var(--color-wood-dark) 11px 14px);
+}
+.level-current-seat { animation: seat-pulse 2.2s ease-in-out infinite; }
+@keyframes seat-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(47 74 59 / 0.4); }
+  60% { box-shadow: 0 0 0 12px rgb(47 74 59 / 0); }
+}
+.level-peek { animation: cat-peek 650ms 250ms cubic-bezier(0.3, 1.4, 0.6, 1) both; }
+@keyframes cat-peek {
+  from { transform: translateY(40%); }
+  to { transform: none; }
+}
+
+/* Pause menu: the mentor cat breathes in her sleep, the thread of the wool sways */
+.pause-breathe { transform-box: fill-box; transform-origin: 50% 100%; animation: pause-breathe 3.6s ease-in-out infinite; }
+@keyframes pause-breathe {
+  0%, 100% { transform: none; }
+  50% { transform: scale(1.008, 1.022); }
+}
+.pause-zzz text { opacity: 0; transform-box: fill-box; transform-origin: center; animation: pause-zzz 3.6s ease-in-out infinite; }
+.pause-zzz text:nth-child(2) { animation-delay: 1.2s; }
+.pause-zzz text:nth-child(3) { animation-delay: 2.4s; }
+@keyframes pause-zzz {
+  0% { opacity: 0; transform: translate(-6px, 12px) scale(0.8); }
+  25%, 70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(12px, -14px) scale(1.1); }
+}
+.pause-thread { transform-box: fill-box; transform-origin: 0 0; animation: pause-thread 2.8s ease-in-out infinite alternate; }
+@keyframes pause-thread {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .level-current-seat, .level-peek, .pause-breathe, .pause-thread { animation: none; }
+  .pause-zzz text { animation: none; opacity: 1; }
+}

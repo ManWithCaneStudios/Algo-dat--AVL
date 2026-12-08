@@ -6,6 +6,7 @@ import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
 import FindErrorChallenge from "./FindErrorChallenge";
 import { explainTree, isSearchTree } from "@/lib/search-tree";
+import { noteMistake } from "@/lib/progress";
 
 const steps = [
   "Oh! Hallo! Wir könnten wirklich deine Hilfe gebrauchen! In letzter Zeit verlieren wir immer wieder Katzen, weil wir sie in unseren Bäumen nicht schnell genug finden können. Deshalb möchten wir ein besseres Ordnungssystem einführen. Dabei bin ich auf sogenannte binäre Suchbäume gestoßen.",
@@ -31,6 +32,7 @@ export default function SearchTreeChallenge() {
   }
   function confirm() {
     if (!finished || phase !== "answering") return;
+    if (correct < exampleTrees.length) noteMistake(1);
     setPhase(correct === exampleTrees.length ? "complete" : "review");
   }
 

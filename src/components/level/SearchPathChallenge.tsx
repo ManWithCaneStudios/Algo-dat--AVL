@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { getSearchPath } from "@/lib/search-tree";
+import { completeLevel, noteMistake } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
@@ -37,6 +38,7 @@ export default function SearchPathChallenge() {
   function confirm() {
     if (!path.length || complete) return;
     if (!found) {
+      noteMistake(1);
       const mismatch = path.findIndex((value, index) => value !== expectedPath[index]);
       if (path[0] !== tree.value) setError(`Die Suche muss bei der Wurzel ${tree.value} beginnen. Dein Pfad startet bei ${path[0]}.`);
       else if (mismatch >= expectedPath.length) setError(`Bei Katze ${target} ist die Zahl gefunden. Danach endet die Suche; weitere Schritte gehören nicht zum Suchpfad.`);
@@ -46,7 +48,7 @@ export default function SearchPathChallenge() {
       } else setError(`Dein Pfad endet zu früh bei ${current}. Die gesuchte Katze ${target} wurde noch nicht erreicht.`);
       return;
     }
-    if (round === pathChallenges.length - 1) setComplete(true);
+    if (round === pathChallenges.length - 1) { completeLevel(1); setComplete(true); }
     else { setRound(previous => previous + 1); setPath([]); setError(""); }
   }
 
@@ -71,7 +73,7 @@ export default function SearchPathChallenge() {
           <p>Du erkennst Suchbäume, findest falsch platzierte Katzen und verfolgst den Suchalgorithmus von der Wurzel bis zum Ziel.</p>
           <button type="button" className={buttonClass} onClick={() => setNextLevel(true)}>Weiter zu Level 2</button>
           <button type="button" className={buttonClass} onClick={() => { setRound(0); setPath([]); setError(""); setComplete(false); }}>1.3 wiederholen</button>
-          <Link href="/" className={buttonClass}>Zurück zum Menü</Link>
+          <Link href="/kapitel" className={buttonClass}>Zur Levelauswahl</Link>
         </div> : <>
           <div className="text-center" aria-live="polite">
             <p className="text-lg font-extrabold">Suche Katze {target} · Baum {round + 1} von {pathChallenges.length}</p>

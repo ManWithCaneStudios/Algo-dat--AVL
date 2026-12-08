@@ -1,10 +1,10 @@
-import PlaceholderPage from "@/components/PlaceholderPage";
+import ChapterSelect from "@/components/ChapterSelect";
+import ScreenFrame from "@/components/ScreenFrame";
 
 export default function KapitelPage() {
   return (
-    <PlaceholderPage
-      title="Kapitel"
-      text="Hier erscheint später die Kapitelübersicht."
-    />
+    <ScreenFrame title="Levelauswahl">
+      <ChapterSelect />
+    </ScreenFrame>
   );
 }

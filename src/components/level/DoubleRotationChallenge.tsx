@@ -4,6 +4,7 @@ import { useState } from "react";
 import { explainTree, findImbalance, isSearchTree, type TreeNode } from "@/lib/search-tree";
 import { type BranchSide, type LeftRotation, type RotationDirection } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
+import { completeLevel, noteMistake } from "@/lib/progress";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
@@ -68,7 +69,7 @@ export default function DoubleRotationChallenge({ kind, initialRound = 0 }: { ki
   const [nextLevel, setNextLevel] = useState(false);
   function next() {
     if (round < rounds.length - 1) setRound(value => value + 1);
-    else setNextLevel(true);
+    else { completeLevel(kind === "left-right" ? 9 : 10); setNextLevel(true); }
   }
   if (nextLevel) return kind === "left-right" ? <DoubleRotationChallenge kind="right-left" /> : <ChaosTreeChallenge />;
   return <DoubleRotationRound key={round} kind={kind} initialTree={rounds[round]} round={round} onNext={next} onPrevious={() => setRound(value => value - 1)} />;
@@ -105,7 +106,7 @@ function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: {
     setResult("editing");
     setMessage(`Der ganze Ast wurde ${sideName(side)} an Katze ${parent} eingesetzt. ${progressMessage(state.rotations, k, info)}`);
   }
-  function fail(text: string) { setResult("error"); setMessage(text); }
+  function fail(text: string) { noteMistake(info.level); setResult("error"); setMessage(text); }
   function confirm() {
     if (state.shelf || state.rotations.length === 0) return;
     const misplaced = state.placements.find(p => p.actual !== p.expected || p.side !== p.expectedSide);

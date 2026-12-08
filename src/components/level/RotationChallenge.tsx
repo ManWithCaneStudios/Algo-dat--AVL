@@ -4,6 +4,8 @@ import { useState } from "react";
 import { explainTree, findImbalance, isSearchTree, type TreeNode } from "@/lib/search-tree";
 import { type LeftRotation, type BranchSide, type RotationDirection } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
+import { completeLevel, noteMistake } from "@/lib/progress";
+import { useSettings } from "@/lib/settings";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
@@ -41,7 +43,7 @@ export default function RotationChallenge({ direction = "left", initialRound = 0
   const [nextLevel, setNextLevel] = useState(false);
   function next() {
     if (round < rotationRounds.length - 1) setRound(value => value + 1);
-    else setNextLevel(true);
+    else { completeLevel(direction === "left" ? 7 : 8); setNextLevel(true); }
   }
   if (nextLevel) return direction === "left" ? <RotationChallenge direction="right" /> : <LeftRightRotationChallenge />;
   return <RotationRound direction={direction} key={round} initialTree={rotationRounds[round]} round={round} onNext={next} onPrevious={() => setRound(value => value - 1)} />;
@@ -54,6 +56,7 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [selected, setSelected] = useState<number>();
   const [result, setResult] = useState<"editing" | "error" | "success">("editing");
+  const { showBalance } = useSettings();
   const [message, setMessage] = useState(`Ziehe die ${info.child} Kindkatze ${initialTree[direction === "left" ? "right" : "left"]!.value} nach ${info.drag} oben. Katze ${initialTree.value} ist ihr Drehpunkt.`);
   function rotate(plan: LeftRotation) {
     if (state.moves >= 1 || state.shelf || result === "success") return;
@@ -74,16 +77,17 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
     if (state.shelf || state.moves === 0) return;
     const misplaced = state.placements?.find(placement => placement.actual !== placement.expected || placement.side !== info.attachSide);
     if (misplaced) {
+      noteMistake(info.level);
       setResult("error");
       setMessage(`Der Ast wurde ${misplaced.side === "left" ? "links" : "rechts"} an Katze ${misplaced.actual} eingesetzt. Bei dieser ${info.title} gehört der bisherige ${direction === "left" ? "linke" : "rechte"} Teilbaum der aufsteigenden Katze ${info.attachName} an den früheren Elternknoten ${misplaced.expected}. ${explainTree(state.tree) ?? "Auch wenn Zahlen an mehreren Stellen passen, müssen die Verbindungen der Rotation erhalten bleiben."} Mit „Rückgängig“ kannst du die Platzierung korrigieren.`);
       return;
     }
     if (nodeFacts(state.tree).length !== nodeFacts(initialTree).length || !isSearchTree(state.tree)) {
-      setResult("error"); setMessage(`Die Suchbaumordnung stimmt noch nicht oder ein Ast fehlt. ${explainTree(state.tree) ?? ""} Prüfe die Verbindungen und nutze gegebenenfalls „Rückgängig“.`); return;
+      noteMistake(info.level); setResult("error"); setMessage(`Die Suchbaumordnung stimmt noch nicht oder ein Ast fehlt. ${explainTree(state.tree) ?? ""} Prüfe die Verbindungen und nutze gegebenenfalls „Rückgängig“.`); return;
     }
     const imbalance = findImbalance(state.tree);
     if (imbalance) {
-      setResult("error"); setMessage(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${imbalance.rightHeight - imbalance.leftHeight}. Mache die Rotation rückgängig und wähle für deinen neuen Versuch den passenden Drehpunkt.`); return;
+      noteMistake(info.level); setResult("error"); setMessage(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${imbalance.rightHeight - imbalance.leftHeight}. Mache die Rotation rückgängig und wähle für deinen neuen Versuch den passenden Drehpunkt.`); return;
     }
     onNext();
   }
@@ -99,7 +103,7 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
       <p className="text-base font-extrabold">{info.level}.{round + 1} · {round === 0 ? `Die erste ${info.title}` : round === 1 ? "Ein Ast braucht einen neuen Platz" : "Einen ganzen Teilbaum mitnehmen"}</p>
       <div className="rounded-xl bg-blush p-3"><strong>{direction === "left" ? "Rechtes" : "Linkes"} Kind nach {info.drag} oben ziehen.</strong><br />Der Elternknoten wird zum Drehpunkt und rückt nach {info.drag} unten.</div>
       <p>{state.shelf ? `Ziehe den Ast ab Katze ${state.shelf.value} von der Ablage auf einen beliebigen freien Ast. Entscheide selbst, wo er hingehört.` : "Die Katzen, Sitzflächen und Äste folgen deiner Ziehbewegung. Ziehe weit genug und lass los."}</p>
-      <p className="text-xs">BF = Höhe rechts − Höhe links. Die Werte werden automatisch berechnet.</p>
+      <p className="text-xs">BF = Höhe rechts − Höhe links. {showBalance ? "Die Werte werden automatisch berechnet." : "Die Anzeige ist in den Einstellungen ausgeschaltet: Rechne selbst."}</p>
       <p className="text-xs">Eine Rotation pro Baum. Ein neuer Versuch ist mit „Rückgängig“ möglich.</p>
       <p className="text-xs">Tastatur: Kindkatze fokussieren, dann {info.arrow} oder Enter. Ast einsetzen: mit Tab einen freien Ast wählen und Enter drücken.</p>
     </div>}

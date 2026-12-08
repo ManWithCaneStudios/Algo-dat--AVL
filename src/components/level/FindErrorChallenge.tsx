@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { findTreeErrors } from "@/lib/search-tree";
+import { noteMistake } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
@@ -60,7 +61,11 @@ export default function FindErrorChallenge() {
       devBackHref="/tutorial?part=1.1" onDevSkip={() => setNextTask(true)}
       onUndo={undo}
       undoDisabled={(answers.length === 0 && history.length === 0) || phase === "complete"}
-      onConfirm={() => { if (finished && phase === "answering") setPhase(correct === errorTrees.length ? "complete" : "review"); }}
+      onConfirm={() => {
+        if (!finished || phase !== "answering") return;
+        if (correct < errorTrees.length) noteMistake(1);
+        setPhase(correct === errorTrees.length ? "complete" : "review");
+      }}
       confirmDisabled={!finished || phase !== "answering"}
       task={<div className="flex flex-col gap-3 text-base leading-relaxed lg:text-[max(14px,calc(24*var(--u)))]">
         <p className="font-extrabold">1.2 · Fehler finden</p>

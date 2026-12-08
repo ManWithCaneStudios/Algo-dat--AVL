@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { classifyTree, explainCategory, type TreeCategory } from "@/lib/search-tree";
+import { completeLevel, noteMistake } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import BalanceFactorChallenge from "./BalanceFactorChallenge";
@@ -43,7 +44,11 @@ export default function TreeCategoryChallenge() {
     devBackHref="/tutorial?part=2" onDevSkip={() => setNextLevel(true)}
     onUndo={() => { setAnswers(previous => previous.slice(0, -1)); setPhase("answering"); }}
     undoDisabled={answers.length === 0 || phase === "complete"}
-    onConfirm={() => { if (finished && phase === "answering") setPhase(correct === categoryTrees.length ? "complete" : "review"); }}
+    onConfirm={() => {
+      if (!finished || phase !== "answering") return;
+      if (correct === categoryTrees.length) completeLevel(3); else noteMistake(3);
+      setPhase(correct === categoryTrees.length ? "complete" : "review");
+    }}
     confirmDisabled={!finished || phase !== "answering"}
     task={<div className="flex flex-col gap-3 text-base leading-relaxed lg:text-[max(14px,calc(24*var(--u)))]">
       <p className="font-extrabold">3.1 · Bäume einordnen</p>
@@ -82,7 +87,7 @@ export default function TreeCategoryChallenge() {
         <p>Du unterscheidest jetzt Suchbaumordnung und Höhenbalance. Ein AVL-Baum erfüllt beide Bedingungen.</p>
         <button type="button" className={buttonClass} onClick={() => setNextLevel(true)}>Weiter zu Level 4</button>
         <button type="button" className={buttonClass} onClick={reset}>Level 3 wiederholen</button>
-        <Link href="/" className={buttonClass}>Zurück zum Menü</Link>
+        <Link href="/kapitel" className={buttonClass}>Zur Levelauswahl</Link>
       </div>}
     </div>
   </LevelScreen>;

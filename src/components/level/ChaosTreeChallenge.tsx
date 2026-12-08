@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { findImbalance, isSearchTree, swapTreeValues, traceSearch, type TreeNode } from "@/lib/search-tree";
 import { type BranchSide, type LeftRotation } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
+import { completeLevel, noteMistake } from "@/lib/progress";
+import { useSettings } from "@/lib/settings";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
@@ -42,6 +44,7 @@ export default function ChaosTreeChallenge() {
   const [scene, setScene] = useState(0);
   const [nextLevel, setNextLevel] = useState(false);
   const [message, setMessage] = useState("Prüfe die Balancefaktoren und gleiche den Kratzbaum mit Rotationen aus.");
+  const { showBalance } = useSettings();
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearInterval(timer.current), []);
 
@@ -84,7 +87,7 @@ export default function ChaosTreeChallenge() {
   }
   function checkBalance() {
     if (state.shelf) return;
-    const fail = (text: string) => { setError(true); setMessage(text); };
+    const fail = (text: string) => { noteMistake(11); setError(true); setMessage(text); };
     if (state.misplaced) {
       const m = state.misplaced;
       return fail(`Der Ast wurde ${sideName(m.side)} an Katze ${m.parent} eingesetzt. Bei einer Rotation gehört er ${sideName(m.expectedSide)} an den Drehpunkt, Katze ${m.expected}: Dort ist genau ein Platz frei geworden. Das gilt immer, egal welche Zahlen auf dem Ast stehen. Mit „Rückgängig“ kannst du ihn umsetzen.`);
@@ -117,9 +120,11 @@ export default function ChaosTreeChallenge() {
     setScene(value => value + 1);
     runSearch(tree, (found, searched) => {
       if (found && isSearchTree(tree)) {
+        completeLevel(11);
         setPhase("done");
         setMessage(`Geschafft! Katze ${target} wurde gefunden. Jetzt ist der Kratzbaum ausgeglichen und ein Suchbaum, also ein gültiger AVL-Baum. Level 11 ist abgeschlossen.`);
       } else {
+        noteMistake(11);
         setError(true);
         setMessage(found
           ? `Katze ${target} gefunden! Aber an anderer Stelle ist die Suchbaumordnung noch verletzt. Prüfe den ganzen Baum und tausche weiter.`
@@ -149,14 +154,14 @@ export default function ChaosTreeChallenge() {
     }}
     devBackHref="/tutorial?part=10.3" onDevSkip={() => { window.clearInterval(timer.current); setSearching(false); setPath([]); if (phase === "rotate" || phase === "search") setPhase("swap"); else setNextLevel(true); }}
     task={<div className="space-y-3 text-sm leading-relaxed">
-      <p className="text-base font-extrabold">9.{inSwap ? 2 : 1} · {inSwap ? "Die Reihenfolge wiederherstellen" : "Den Kratzbaum ausgleichen"}</p>
+      <p className="text-base font-extrabold">11.{inSwap ? 2 : 1} · {inSwap ? "Die Reihenfolge wiederherstellen" : "Den Kratzbaum ausgleichen"}</p>
       <p>Finde Katze <strong>{target}</strong>.</p>
       <div className="rounded-xl bg-blush p-3">{phase === "rotate"
         ? "Prüfe die Balancefaktoren und gleiche den Baum mit Rotationen aus. Klicke dann auf „Suchen“."
         : phase === "search" ? "Die Suche läuft durch den ausgeglichenen Baum. Findet sie die Katze?"
           : phase === "swap" ? "Stelle die Suchbaumordnung durch Tauschen wieder her. Ziehe eine Katze auf eine andere, um beide zu tauschen."
             : "Geschafft! Ausgeglichen und richtig sortiert."}</div>
-      {phase === "rotate" && <p className="text-xs">BF = Höhe rechts − Höhe links. Bis zu zwei Rotationen, „Rückgängig“ setzt einen Schritt zurück.</p>}
+      {phase === "rotate" && <p className="text-xs">BF = Höhe rechts − Höhe links.{showBalance ? "" : " Die Anzeige ist in den Einstellungen ausgeschaltet: Rechne selbst."} Bis zu zwei Rotationen, „Rückgängig“ setzt einen Schritt zurück.</p>}
       {phase === "swap" && <p className="text-xs">Alternativ: zwei Katzen nacheinander anklicken. Tauschen verändert keine Äste, die Balance bleibt erhalten.</p>}
     </div>}
   >
@@ -168,7 +173,7 @@ export default function ChaosTreeChallenge() {
       <div className="challenge-tree">
         {phase === "rotate"
           ? <RotationScene direction="both" key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={false} rotationDisabled={state.rotations >= 2} onRotate={rotate} onAttach={attach} onMessage={setMessage} />
-          : <SearchTree key={scene} tree={tree} pathValues={path} nodeBadges={badges}
+          : <SearchTree key={scene} tree={tree} pathValues={path} nodeBadges={showBalance ? badges : undefined}
             selectedValues={selected !== undefined ? [selected] : path.length ? [path[path.length - 1]] : []}
             interactionDisabled={!canSwap}
             onSwapNodes={canSwap ? swap : undefined}

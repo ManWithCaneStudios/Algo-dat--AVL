@@ -5,6 +5,8 @@ import type { TreeNode } from "@/lib/search-tree";
 import type { BranchSide } from "@/lib/rotation";
 import { changedCats, deleteKind, findNode, insertSpot, insertValue, liftOnlyChild, predecessorOf, replaceNode, replaceWithSuccessor, signed, spotBounds, subtreeValues, successorOf, unbalancedCats } from "@/lib/tree-edit";
 import { nodeFacts } from "@/lib/tutorial-exercises";
+import { completeLevel, noteMistake } from "@/lib/progress";
+import { useSettings } from "@/lib/settings";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import EditTreeScene, { type EditMode } from "./EditTreeScene";
@@ -71,7 +73,7 @@ export default function TreeEditChallenge({ kind, initialStep = 0 }: { kind: Edi
   function next() {
     if (round < steps[step].length - 1) setRound(value => value + 1);
     else if (step < steps.length - 1) { setStep(value => value + 1); setRound(0); }
-    else setNextLevel(true);
+    else { completeLevel(kind === "insert" ? 5 : 6); setNextLevel(true); }
   }
   const hasPrevious = round > 0 || step > 0;
   function previous() {
@@ -97,7 +99,11 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
   const [details, setDetails] = useState<string[]>([]);
   const [tone, setTone] = useState<"info" | "error" | "success">("info");
 
-  function say(text: string, kindOfMessage: "info" | "error" | "success" = "info", lines: string[] = []) { setMessage(text); setTone(kindOfMessage); setDetails(lines); }
+  const { showBalance } = useSettings();
+  function say(text: string, kindOfMessage: "info" | "error" | "success" = "info", lines: string[] = []) {
+    if (kindOfMessage === "error") noteMistake(info.level);
+    setMessage(text); setTone(kindOfMessage); setDetails(lines);
+  }
   function update(next: Snapshot) { setHistory(previous => [...previous, state]); setState(next); }
   // After a change the player either marks cats or is done.
   const afterChange = data.mark ? "mark" as const : "done" as const;
@@ -263,7 +269,7 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
               : state.mode === "mark" ? `${markTask} Klicke sie an und prüfe mit „Bestätigen“.`
                 : "Weiter geht es mit „Weiter“."}</p>
       {state.mode === "mark" && <p>Markiert: {state.marked.length ? list(state.marked) : "noch keine Katze"}.</p>}
-      {showBadges && <p className="text-xs">BF = Höhe rechts − Höhe links. Die Werte werden automatisch berechnet.</p>}
+      {showBadges && <p className="text-xs">BF = Höhe rechts − Höhe links. {showBalance ? "Die Werte werden automatisch berechnet." : "Die Anzeige ist in den Einstellungen ausgeschaltet: Rechne selbst."}</p>}
       <p className="text-xs">Tastatur: Katze mit Tab wählen und Enter drücken; danach Platz oder Transportbox ebenso.</p>
     </div>}
   >
@@ -271,7 +277,7 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
       <div className="text-center"><p className="text-lg font-extrabold">Baum {round + 1} von {count} · {header}</p><p className="mt-1 text-sm">{status}</p></div>
       {/* Keep clear of the help and code buttons that reach into the wide workspace on large screens. */}
       <div className="challenge-tree lg:mr-[calc(60*var(--u))]">
-        <EditTreeScene key={history.length} tree={state.tree} mode={state.mode} gap={state.gap} badges={showBadges}
+        <EditTreeScene key={history.length} tree={state.tree} mode={state.mode} gap={state.gap} badges={showBadges && showBalance}
           basket={kind === "insert" ? state.mode === "path" || state.mode === "place" ? value : null : undefined}
           showBox={kind === "delete"} boxValue={state.boxValue}
           pathValues={state.mode === "path" || state.mode === "place" ? state.path : []} markedValues={state.marked}

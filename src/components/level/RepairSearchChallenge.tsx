@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { isSearchTree, swapTreeValues, traceSearch, type TreeNode } from "@/lib/search-tree";
+import { completeLevel, noteMistake } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
@@ -43,21 +44,26 @@ export default function RepairSearchChallenge() {
       } else {
         window.clearInterval(timer);
         setHasSearched(true);
+        // The very first search is meant to fail; only searches after a swap can be mistakes.
+        const swapped = tree !== repairChallenge.tree;
         if (!result.found) {
+          if (swapped) noteMistake(2);
           setStatus("returning");
           if (result.path.length > 1) setPath(result.path.slice(0, -1));
           setMessage(`Sackgasse bei Katze ${result.path.at(-1)}: Der nächste Platz ist leer.${result.path.length > 1 ? ` Die Markierung läuft zurück zu Katze ${result.path.at(-2)}.` : ""}`);
         } else if (!isSearchTree(tree)) {
+          if (swapped) noteMistake(2);
           setStatus("invalid");
           setMessage(`Katze ${target} gefunden! Aber an anderer Stelle ist die Suchbaumordnung noch verletzt. Prüfe den ganzen Baum und tausche weiter.`);
         } else {
+          completeLevel(2);
           setStatus("found");
           setMessage(`Geschafft! Katze ${target} wurde gefunden und die Suchbaumordnung stimmt. Der Suchpfad führt jetzt zum richtigen Ziel.`);
         }
       }
     }, 650);
     return () => window.clearInterval(timer);
-  }, [status, tree, target]);
+  }, [status, tree, target, repairChallenge.tree]);
 
   useEffect(() => {
     if (status !== "returning") return;

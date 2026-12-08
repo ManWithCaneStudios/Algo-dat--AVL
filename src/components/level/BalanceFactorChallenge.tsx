@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { nodeFacts } from "@/lib/tutorial-exercises";
+import { completeLevel, noteMistake } from "@/lib/progress";
 import type { TreeNode } from "@/lib/search-tree";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
@@ -40,13 +41,13 @@ export default function BalanceFactorChallenge({ initialRound = 0 }: { initialRo
         <div className="challenge-tree"><SearchTree tree={tree} interactionDisabled nodeBadges={showValues ? Object.fromEntries(facts.map(f => [f.node.value, `L ${f.left} · R ${f.right} · BF ${f.bf > 0 ? "+" : ""}${f.bf}`])) : undefined} /></div>
         <div className="balance-completion rounded-2xl bg-cream-light p-4 text-center">
           {showValues && <ul className="mb-3 max-h-24 overflow-y-auto text-sm">{facts.map(f => <li key={f.node.value}>Katze {f.node.value}: BF = {f.right} − {f.left} = {f.bf}</li>)}</ul>}
-          <div className="flex flex-wrap justify-center gap-2"><button className={button} onClick={() => setNextLevel(true)}>Weiter zu Level 5</button><button className={button} onClick={() => { setRound(0); setComplete(false); }}>Level 4 wiederholen</button><Link href="/" className={button}>Zum Menü</Link></div>
+          <div className="flex flex-wrap justify-center gap-2"><button className={button} onClick={() => setNextLevel(true)}>Weiter zu Level 5</button><button className={button} onClick={() => { setRound(0); setComplete(false); }}>Level 4 wiederholen</button><Link href="/kapitel" className={button}>Zur Levelauswahl</Link></div>
         </div>
       </div>
     </LevelScreen>;
   }
   return <BalanceRound key={round} round={round} tree={balanceRounds[round].tree} manualValues={balanceRounds[round].manualValues} onPrevious={() => setRound(value => value - 1)}
-    onNext={() => { if (round === 2) setComplete(true); else setRound(value => value + 1); }} />;
+    onNext={() => { if (round === 2) { completeLevel(4); setComplete(true); } else setRound(value => value + 1); }} />;
 }
 
 function BalanceRound({ round, tree, manualValues, onNext, onPrevious }: { round: number; tree: TreeNode; manualValues: number[]; onNext: () => void; onPrevious: () => void }) {
@@ -100,7 +101,7 @@ function BalanceRound({ round, tree, manualValues, onNext, onPrevious }: { round
       if (state.marked.includes(f.node.value) !== unbalanced) errors.push({ value: f.node.value, message: unbalanced ? `Nicht markiert: BF ${f.bf} liegt außerhalb von −1 bis +1.` : `Zu Unrecht markiert: BF ${f.bf} ist zulässig.` });
     }
     setIssues(errors);
-    if (errors.length) setResult("review");
+    if (errors.length) { noteMistake(4); setResult("review"); }
     else onNext();
   }
   function changeField(field: "left" | "right" | "bf", value: string) {

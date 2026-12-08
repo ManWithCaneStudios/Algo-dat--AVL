@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleHelp, Code, House } from "lucide-react";
+import { enterLevel } from "@/lib/progress";
+import { useSettings } from "@/lib/settings";
 import LevelBackground from "./LevelBackground";
+import PauseMenu from "./PauseMenu";
 import TaskPanel from "./TaskPanel";
 import TutorialDialog from "./TutorialDialog";
 
@@ -50,7 +53,8 @@ const actionButton =
  *
  * Ab `lg` liegt alles absolut nach der 1920x1080-Blaupause, darunter wird
  * der Inhalt untereinander gestapelt. Beim Betreten öffnet sich der
- * Einführungsdialog der Tutorialkatze; der Hilfe-Button zeigt ihn erneut.
+ * Einführungsdialog der Tutorialkatze (außer „Hinweise anzeigen“ ist aus);
+ * der Hilfe-Button zeigt ihn erneut. „Menü“ und Escape öffnen das Pausenmenü.
  */
 export default function LevelScreen({
   level,
@@ -71,7 +75,25 @@ export default function LevelScreen({
   showTutorialInitially = true,
 }: LevelScreenProps) {
   const router = useRouter();
-  const [tutorialOpen, setTutorialOpen] = useState(showTutorialInitially && tutorialSteps.length > 0);
+  const { hints } = useSettings();
+  // "auto": opened on entering the level, only shown with hints on; "manual": opened with the help button.
+  const [tutorial, setTutorial] = useState<"auto" | "manual" | false>(showTutorialInitially && tutorialSteps.length > 0 ? "auto" : false);
+  const tutorialOpen = tutorial === "manual" || (tutorial === "auto" && hints);
+  const setTutorialOpen = (open: boolean) => setTutorial(open ? "manual" : false);
+  const [pauseOpen, setPauseOpen] = useState(false);
+  const closePause = useCallback(() => setPauseOpen(false), []);
+
+  // Every level screen belongs to an attempt; a new level starts a new one (for the stars).
+  useEffect(() => { enterLevel(level); }, [level]);
+  // Escape pauses the game, unless a dialog is open that Escape closes instead.
+  useEffect(() => {
+    if (tutorialOpen || pauseOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) setPauseOpen(true);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tutorialOpen, pauseOpen]);
   const [taskOpen, setTaskOpenState] = useState(() => rememberedTaskOpen);
   function setTaskOpen(open: boolean) {
     rememberedTaskOpen = open;
@@ -101,13 +123,15 @@ export default function LevelScreen({
 
       {/* Topbar */}
       <header className="relative flex min-h-[max(64px,calc(120*var(--u)))] shrink-0 items-center rounded-b-(--lvl-radius) bg-bar px-[max(16px,calc(35*var(--u)))] shadow-[0_10px_30px_-18px_rgba(20,20,20,0.4)]">
-        <Link
-          href="/"
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setPauseOpen(true)}
           className="relative z-10 flex h-(--lvl-btn-h) w-(--lvl-action-w) items-center gap-[calc(var(--lvl-icon)*0.3)] rounded-(--lvl-radius) bg-forest px-[calc(var(--lvl-icon)*0.9)] text-(length:--lvl-text) font-medium text-cream-light transition-[background-color,transform] duration-150 hover:bg-forest-dark active:scale-[0.985] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-forest"
         >
           <House aria-hidden="true" strokeWidth={1.75} className="size-(--lvl-icon)" />
           Menü
-        </Link>
+        </button>
         <h1 className="pointer-events-none absolute inset-x-0 hidden text-center text-(length:--lvl-title) font-extrabold tracking-tight md:block">
           Tutorial Level {level}: {title}
         </h1>
@@ -176,6 +200,7 @@ export default function LevelScreen({
         open={tutorialOpen}
         onClose={() => setTutorialOpen(false)}
       />
+      <PauseMenu level={level} open={pauseOpen} onClose={closePause} />
     </main>
   );
 }

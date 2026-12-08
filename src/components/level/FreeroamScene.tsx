@@ -5,6 +5,7 @@ import type { TreeNode } from "@/lib/search-tree";
 import { parentOf, type BranchSide } from "@/lib/rotation";
 import { rotateUp, type FreeRotation, type FreeroamState } from "@/lib/freeroam";
 import { nodeFacts } from "@/lib/tutorial-exercises";
+import { useSettings } from "@/lib/settings";
 import catFront from "../../../public/assets/cat-front.png";
 
 type Point = { x: number; y: number };
@@ -76,6 +77,7 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
   const dragRef = useRef<Drag | undefined>(undefined);
   const progressRef = useRef(0);
   const frameRef = useRef(0);
+  const { showBalance } = useSettings();
   const [drag, setDrag] = useState<Drag>();
   const [progress, setProgress] = useState(0);
   const [settling, setSettling] = useState(false);
@@ -317,7 +319,7 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
           onPointerDown={event => begin(source, event)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
           onKeyDown={event => keys(event, () => click(source), value)}>
           {target && <circle cy="-60" r="66" fill="none" stroke="#8a9c37" strokeWidth="3" strokeDasharray="7 5" />}
-          <CatGlyph value={value} bf={previewing ? undefined : facts.get(value)} glow={isSelected(source) || dragging(source) || target || foundValue === value || (onPath && pathValues.at(-1) === value) || (previewing && plan!.pivot === value)} onPath={onPath} filter={glow} />
+          <CatGlyph value={value} bf={previewing || !showBalance ? undefined : facts.get(value)} glow={isSelected(source) || dragging(source) || target || foundValue === value || (onPath && pathValues.at(-1) === value) || (previewing && plan!.pivot === value)} onPath={onPath} filter={glow} />
         </g>;
       })}
       {!tree && <text x={EDGE + regionWidth / 2} y={TOP - 115} textAnchor="middle" fontSize="20" fill="#52604d">Der Kratzbaum ist leer. Setze eine Katze auf den freien Platz.</text>}
