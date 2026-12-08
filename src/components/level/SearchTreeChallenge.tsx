@@ -5,6 +5,7 @@ import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
 import FindErrorChallenge from "./FindErrorChallenge";
+import TaskCard from "./TaskCard";
 import { explainTree, isSearchTree } from "@/lib/search-tree";
 import { noteMistake } from "@/lib/progress";
 
@@ -43,11 +44,10 @@ export default function SearchTreeChallenge() {
       onDevSkip={() => setNextTask(true)}
       onUndo={undo} undoDisabled={answers.length === 0 || phase === "complete"}
       onConfirm={confirm} confirmDisabled={!finished || phase !== "answering"}
-      task={<div className="flex flex-col gap-3 text-base leading-relaxed lg:text-[max(14px,calc(24*var(--u)))]">
-        <p className="font-extrabold">1.1 · Suchbäume erkennen</p>
-        <p>Ist dieser Kratzbaum ein Suchbaum? Ordne alle fünf Bäume ein.</p>
-        <div className="rounded-xl bg-blush p-3"><strong>Merke:</strong> Links nur kleinere Zahlen, rechts nur größere – im gesamten Teilbaum.</div>
-      </div>}
+      task={<TaskCard level={1} part={0} title="Suchbäume erkennen" progress={{ current: Math.min(answers.length + 1, exampleTrees.length), total: exampleTrees.length }}
+        todo={phase === "complete" ? "Alle fünf richtig! Weiter zu 1.2." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine fünf Antworten mit „Bestätigen“." : "Ist dieser Kratzbaum ein Suchbaum? Wähle die Antwort unter dem Baum."}
+        rule="Links nur kleinere, rechts nur größere Zahlen, und zwar im ganzen Teilbaum."
+        tips={["Mit „Rückgängig“ änderst du die letzte Antwort."]} />}
     >
       <div className="challenge-workspace">
         {phase === "answering" ? <>

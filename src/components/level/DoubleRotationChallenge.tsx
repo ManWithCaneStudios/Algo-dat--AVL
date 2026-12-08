@@ -9,6 +9,7 @@ import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
 import ChaosTreeChallenge from "./ChaosTreeChallenge";
+import TaskCard from "./TaskCard";
 
 export type DoubleRotationKind = "left-right" | "right-left";
 type Step = { direction: RotationDirection; pivot: number; lifted: number };
@@ -140,17 +141,26 @@ function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: {
       setSelected(undefined);
       setMessage("Letzten Schritt rückgängig gemacht. Du kannst erneut ziehen.");
     }}
-    task={<div className="space-y-3 text-sm leading-relaxed">
-      <p className="text-base font-extrabold">{info.level}.{round + 1} · {round === 0 ? "Der Knick im Ast" : round === 1 ? "Ein Ast braucht einen neuen Platz" : "Zwei Äste umsetzen"}</p>
-      <div className="rounded-xl bg-blush p-3">
-        <p><strong>{stepDone(0) ? "✓ " : ""}Schritt 1 · {rotationName(info.first)}</strong><br />Enkelkatze{show(k.grandchild)} nach {word(info.first)} oben ziehen, das {info.childAdj} Kind{show(k.child)} ist der Drehpunkt.</p>
-        <p className="mt-2"><strong>{stepDone(1) ? "✓ " : ""}Schritt 2 · {rotationName(info.second)}</strong><br />Dieselbe Katze nach {word(info.second)} oben ziehen, die oberste Katze{show(k.top)} ist der Drehpunkt.</p>
-      </div>
-      <p>{state.shelf ? `Ziehe den Ast ab Katze ${state.shelf.value} von der Ablage auf einen freien Ast. Entscheide selbst, wo er hingehört.` : `Erst ${word(info.first)}, dann ${word(info.second)}: Der Name der Rotation verrät die Reihenfolge.`}</p>
-      <p className="text-xs">BF = Höhe rechts − Höhe links. Unterschiedliche Vorzeichen ({info.topBF} und {info.childBF}) zeigen einen Knick.</p>
-      <p className="text-xs">Zwei Rotationen pro Baum. Ein neuer Versuch ist mit „Rückgängig“ möglich.</p>
-      <p className="text-xs">Tastatur: Kindkatze fokussieren, dann ← / → oder Enter. Ast einsetzen: mit Tab einen freien Ast wählen und Enter drücken.</p>
-    </div>}
+    task={<TaskCard level={info.level} part={round} progress={{ current: round + 1, total: 3 }}
+      todo={result === "error" ? "Mache die Schritte mit „Rückgängig“ rückgängig und versuche es neu."
+        : state.shelf ? <>Ziehe den Ast ab Katze <strong>{state.shelf.value}</strong> von der Ablage an den richtigen freien Platz.</>
+          : state.rotations.length === 0 ? <>Schritt 1: Ziehe die Enkelkatze{show(k.grandchild)} nach {word(info.first)} oben.</>
+            : straightened && state.rotations.length === 1 ? <>Schritt 2: Ziehe dieselbe Katze nach {word(info.second)} oben.</>
+              : "Prüfe die Balancefaktoren und klicke auf „Bestätigen“."}
+      rule={<>Unterschiedliche Vorzeichen ({info.topBF} und {info.childBF}) zeigen einen Knick: Erst {word(info.first)}, dann {word(info.second)} drehen.</>}
+      tips={[
+        "Zwei Rotationen pro Baum. Der Name der Rotation verrät die Reihenfolge.",
+        "Tastatur: Kindkatze fokussieren, dann ← / → oder Enter. Ast: mit Tab einen freien Platz wählen, Enter.",
+      ]}>
+      <ol className="space-y-1 text-[0.9em]">
+        {[0, 1].map(index => <li key={index} className={`flex items-center gap-2 rounded-lg px-2 py-1 ${stepDone(index) ? "bg-[#dfe8d0]" : "bg-cream-light"}`}>
+          <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[0.75em] font-bold ${stepDone(index) ? "bg-forest text-cream-light" : "border-2 border-forest/40 text-forest"}`}>{stepDone(index) ? "✓" : index + 1}</span>
+          <span>{index === 0
+            ? <><strong>{rotationName(info.first)}</strong> · Drehpunkt: {info.childAdj} Kind{show(k.child)}</>
+            : <><strong>{rotationName(info.second)}</strong> · Drehpunkt: oberste Katze{show(k.top)}</>}</span>
+        </li>)}
+      </ol>
+    </TaskCard>}
   >
     <div className="challenge-workspace">
       <div className="text-center"><p className="text-lg font-extrabold">Baum {round + 1} von 3 · Erst {word(info.first)}, dann {word(info.second)} drehen</p><p className="mt-1 text-sm">{status}</p></div>

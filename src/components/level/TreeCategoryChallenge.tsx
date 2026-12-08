@@ -8,6 +8,7 @@ import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import BalanceFactorChallenge from "./BalanceFactorChallenge";
 import SearchTree from "./SearchTree";
+import TaskCard from "./TaskCard";
 
 const categories: { value: TreeCategory; title: string; hint: string }[] = [
   { value: "unordered", title: "Binärer Baum ohne Suchbaumordnung", hint: "Die Zahlen verletzen die Suchbaumregel." },
@@ -50,11 +51,10 @@ export default function TreeCategoryChallenge() {
       setPhase(correct === categoryTrees.length ? "complete" : "review");
     }}
     confirmDisabled={!finished || phase !== "answering"}
-    task={<div className="flex flex-col gap-3 text-base leading-relaxed lg:text-[max(14px,calc(24*var(--u)))]">
-      <p className="font-extrabold">3.1 · Bäume einordnen</p>
-      <p>Wähle die passende Kategorie für jeden der fünf Kratzbäume.</p>
-      <div className="rounded-xl bg-blush p-3"><strong>AVL-Regel:</strong> Die Suchbaumordnung muss stimmen. Zusätzlich dürfen sich die Teilbaumhöhen bei jeder Katze um höchstens 1 unterscheiden.</div>
-    </div>}
+    task={<TaskCard level={3} part={0} title="Bäume einordnen" progress={{ current: Math.min(answers.length + 1, categoryTrees.length), total: categoryTrees.length }}
+      todo={phase === "complete" ? "Alle fünf richtig! Weiter zu Level 4." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine Zuordnung mit „Bestätigen“." : "Wähle unter dem Baum die passende Kategorie."}
+      rule="AVL-Baum = Suchbaumordnung + an jeder Katze unterscheiden sich die Teilbaumhöhen um höchstens 1."
+      tips={["Prüfe zuerst die Ordnung, dann die Höhen.", "Mit „Rückgängig“ änderst du die letzte Zuordnung."]} />}
   >
     <div className="challenge-workspace">
       {phase === "answering" ? <>

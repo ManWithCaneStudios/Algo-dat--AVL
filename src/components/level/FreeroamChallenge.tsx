@@ -5,10 +5,12 @@ import { RefreshCw, RotateCcw, Search } from "lucide-react";
 import { explainTree, findImbalance, isSearchTree, traceSearch } from "@/lib/search-tree";
 import type { BranchSide } from "@/lib/rotation";
 import { attachInventory, generateFreeroam, insertBasket, removeCat, rotateUp, swapCats, treeValues, type FreeroamState } from "@/lib/freeroam";
-import { completeLevel } from "@/lib/progress";
+import { completeLevel, noteTool, useAttempt } from "@/lib/progress";
+import type { Tool } from "@/lib/challenges";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import FreeroamScene from "./FreeroamScene";
+import TaskCard from "./TaskCard";
 
 const steps = [
   "Geschafft, die Katzen haben ihr Zuhause gefunden! Ab jetzt bist du selbst für den Kratzbaum verantwortlich. Hier gibt es keine festen Aufgaben mehr: Zeig, was du gelernt hast.",
@@ -19,9 +21,17 @@ const steps = [
   "Und denk daran: Reihenfolge beachten, Gleichgewicht prüfen, rechtzeitig drehen. Dann ist jeder Kratzbaum ein sicheres Zuhause.",
 ];
 const sideName = (side?: BranchSide) => side === "left" ? "links" : "rechts";
+const TOOL_HELP: { tool: Tool; label: string; help: string }[] = [
+  { tool: "insert", label: "Einfügen", help: "Korb → freier Platz (+)" },
+  { tool: "delete", label: "Löschen", help: "Katze → Transportbox" },
+  { tool: "search", label: "Suchen", help: "Lupe, Zahl eingeben" },
+  { tool: "rotate", label: "Drehen", help: "Katze schräg auf ihren Elternknoten" },
+  { tool: "swap", label: "Tauschen", help: "Katze auf eine andere Katze" },
+];
 
 export default function FreeroamChallenge() {
   const { freeroamSeed } = useTutorialExercises();
+  const attempt = useAttempt(12);
   const [initial, setInitial] = useState(() => generateFreeroam(freeroamSeed));
   const [state, setState] = useState<FreeroamState>(initial);
   const [history, setHistory] = useState<FreeroamState[]>([]);
@@ -48,7 +58,7 @@ export default function FreeroamChallenge() {
   function fail(error: unknown) { setWarning(true); setMessage(error instanceof Error ? error.message : "Das hat nicht geklappt."); }
 
   function insert(parent?: number, side?: BranchSide) {
-    try { apply(insertBasket(state, parent, side), parent === undefined ? `Katze ${state.basket} sitzt jetzt ganz oben.` : `Katze ${state.basket} sitzt jetzt ${sideName(side)} an Katze ${parent}. Im Korb wartet schon die nächste.`); } catch (error) { fail(error); }
+    try { apply(insertBasket(state, parent, side), parent === undefined ? `Katze ${state.basket} sitzt jetzt ganz oben.` : `Katze ${state.basket} sitzt jetzt ${sideName(side)} an Katze ${parent}. Im Korb wartet schon die nächste.`); noteTool(12, "insert"); } catch (error) { fail(error); }
   }
   function attach(index: number, parent?: number, side?: BranchSide) {
     const branch = state.inventory[index];
@@ -56,15 +66,18 @@ export default function FreeroamChallenge() {
   }
   function remove(value: number) {
     const { state: next, orphans } = removeCat(state, value);
+    noteTool(12, "delete");
     apply(next, `Katze ${value} ist in die Transportbox gestiegen.${orphans.length ? ` ${orphans.length === 1 ? `Ihr Ast ab Katze ${orphans[0].value} wartet` : `Ihre Äste ab Katze ${orphans.map(o => o.value).join(" und ")} warten`} auf der Ablage.` : ""}`);
   }
   function swap(first: number, second: number) {
     if (!treeValues(state.tree).includes(first) || !treeValues(state.tree).includes(second)) return;
+    noteTool(12, "swap");
     apply(swapCats(state, first, second), `Katzen ${first} und ${second} haben die Plätze getauscht.`);
   }
   function rotate(value: number) {
     const rotation = rotateUp(state, value);
     if (!rotation) return;
+    noteTool(12, "rotate");
     setScene(previous => previous + 1);
     apply(rotation.state, `${rotation.direction === "left" ? "Linksrotation" : "Rechtsrotation"}: Katze ${value} ist über Katze ${rotation.pivot} aufgestiegen.${rotation.orphan ? ` Ihr innerer Ast ab Katze ${rotation.orphan.value} wartet auf der Ablage. Setze ihn wieder ein.` : ""}`);
   }
@@ -76,6 +89,7 @@ export default function FreeroamChallenge() {
     stopSearch();
     if (!state.tree) { setWarning(true); setMessage("Der Kratzbaum ist leer. Hier gibt es noch niemanden zu finden."); return; }
     const result = traceSearch(state.tree, target);
+    noteTool(12, "search");
     let index = 0;
     setSearching(true); setWarning(false); setMessage(`Die Suche nach Katze ${target} startet bei der Wurzel …`);
     timer.current = window.setInterval(() => {
@@ -109,7 +123,7 @@ export default function FreeroamChallenge() {
     setWarning(problems.length > 0);
     // Freies Spiel counts as finished once the player built (changed) a valid AVL tree.
     if (!problems.length && history.length) completeLevel(12);
-    setMessage(problems.length ? problems.join(" ") : `Perfekt! Dein Kratzbaum mit ${treeValues(state.tree).length} Katzen ist ein gültiger AVL-Baum: richtig sortiert und überall im Gleichgewicht. Die Katzen schnurren zufrieden.`);
+    setMessage(problems.length ? problems.join(" ") : `Perfekt! Dein Kratzbaum mit ${treeValues(state.tree).length} Katzen ist ein gültiger AVL-Baum: richtig sortiert und überall im Gleichgewicht. Die Katzen schnurren zufrieden.${history.length ? "" : " Für den Stern verändere ihn zuerst selbst und prüfe dann erneut."}`);
   }
   function reset() {
     stopSearch(); setHistory(previous => [...previous, state]); setState(initial); setScene(previous => previous + 1);
@@ -126,7 +140,7 @@ export default function FreeroamChallenge() {
   const imbalance = findImbalance(tree);
   const ordered = !tree || isSearchTree(tree);
   const status = [
-    { label: "Suchbaum-Ordnung", ok: ordered },
+    { label: "Ordnung", ok: ordered },
     { label: "Gleichgewicht", ok: !imbalance },
     { label: "Ablage leer", ok: state.inventory.length === 0 },
   ];
@@ -139,25 +153,30 @@ export default function FreeroamChallenge() {
       setWarning(false); setMessage("Letzten Schritt rückgängig gemacht.");
     }}
     devBackHref="/tutorial?part=11"
-    task={<div className="space-y-3 text-sm leading-relaxed">
-      <p className="text-base font-extrabold">12 · Dein eigener Kratzbaum</p>
-      <ul className="space-y-1 rounded-xl bg-blush p-3">
-        <li><strong>Einfügen:</strong> Katze aus dem Korb auf einen freien Platz (+) ziehen</li>
-        <li><strong>Löschen:</strong> Katze in die Transportbox ziehen</li>
-        <li><strong>Suchen:</strong> Lupe, Zahl eingeben</li>
-        <li><strong>Drehen:</strong> Katze schräg nach oben auf ihren Elternknoten ziehen</li>
-        <li><strong>Tauschen:</strong> Katze auf eine andere Katze ziehen</li>
-        <li><strong>Ablage:</strong> Ast an einen freien Platz ziehen</li>
+    task={<TaskCard level={12} part={0}
+      todo={!history.length ? "Verändere den Kratzbaum mit den Werkzeugen unten. Ist er ein gültiger AVL-Baum, klicke auf „Prüfen“."
+        : tree && ordered && !imbalance && state.inventory.length === 0 ? "Dein Kratzbaum sieht gut aus. Klicke auf „Prüfen“!" : "Baue einen gültigen AVL-Baum und klicke dann auf „Prüfen“."}
+      tips={["Klick-Alternative: Katze, Korb oder Ast auswählen, dann das Ziel anklicken. Pfeil nach oben dreht eine ausgewählte Katze."]}
+      footer={<>
+        <ul className="space-y-1 rounded-xl bg-blush px-[0.8em] py-[0.6em] text-[0.88em]" aria-label="Werkzeuge">
+          {TOOL_HELP.map(item => {
+            const used = attempt.tools.includes(item.tool);
+            return <li key={item.tool} className="flex items-start gap-2">
+              <span aria-hidden="true" className={`mt-0.5 flex size-[1.15em] shrink-0 items-center justify-center rounded-full text-[0.75em] font-bold ${used ? "bg-forest text-cream-light" : "border-2 border-forest/35"}`}>{used ? "✓" : ""}</span>
+              <span><strong>{item.label}:</strong> {item.help}<span className="sr-only">{used ? " (schon benutzt)" : ""}</span></span>
+            </li>;
+          })}
+          <li className="flex items-start gap-2 pl-[calc(1.15em+0.5rem)]"><span><strong>Ablage:</strong> Ast → freier Platz</span></li>
+        </ul>
+        <div className="flex flex-wrap gap-2 text-[0.9em]">
+          <button type="button" onClick={reset} disabled={searching} className="inline-flex items-center gap-1.5 rounded-xl border border-forest px-3 py-1.5 font-bold text-forest hover:bg-sage-light disabled:opacity-50"><RotateCcw aria-hidden="true" className="size-4" />Zurücksetzen</button>
+          <button type="button" onClick={newTree} disabled={searching} className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3 py-1.5 font-bold text-cream-light hover:bg-forest-dark disabled:opacity-50"><RefreshCw aria-hidden="true" className="size-4" />Neuer Baum</button>
+        </div>
+      </>}>
+      <ul className="flex flex-wrap gap-1.5 text-[0.82em] font-semibold" aria-label="Zustand des Kratzbaums">
+        {status.map(item => <li key={item.label} className={`flex items-center gap-1 rounded-full px-2 py-0.5 ${item.ok ? "bg-[#dfe8d0] text-forest" : "bg-[#f7ddc4] text-[#8a4b1f]"}`}><span aria-hidden="true">{item.ok ? "✓" : "!"}</span>{item.label}<span className="sr-only">: {item.ok ? "in Ordnung" : "noch nicht"}</span></li>)}
       </ul>
-      <ul className="space-y-1" aria-label="Zustand des Kratzbaums">
-        {status.map(item => <li key={item.label} className="flex items-center gap-2"><span aria-hidden="true" className={`inline-flex size-5 items-center justify-center rounded-full text-xs font-bold ${item.ok ? "bg-forest text-cream-light" : "bg-[#f7ddc4] text-[#8a4b1f]"}`}>{item.ok ? "✓" : "!"}</span>{item.label}: {item.ok ? "in Ordnung" : "noch nicht"}</li>)}
-      </ul>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={reset} disabled={searching} className="inline-flex items-center gap-1.5 rounded-xl border border-forest px-3 py-1.5 font-bold text-forest hover:bg-sage-light disabled:opacity-50"><RotateCcw aria-hidden="true" className="size-4" />Zurücksetzen</button>
-        <button type="button" onClick={newTree} disabled={searching} className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3 py-1.5 font-bold text-cream-light hover:bg-forest-dark disabled:opacity-50"><RefreshCw aria-hidden="true" className="size-4" />Neuer Baum</button>
-      </div>
-      <p className="text-xs">Klick-Alternative: Katze, Korb oder Ast auswählen, dann Ziel anklicken. Pfeil nach oben dreht eine ausgewählte Katze.</p>
-    </div>}
+    </TaskCard>}
   >
     <div className="challenge-workspace">
       <div className="flex flex-wrap items-center justify-center gap-3 text-center">

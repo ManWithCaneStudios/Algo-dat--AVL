@@ -9,6 +9,7 @@ import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import SearchTree from "./SearchTree";
 import InsertChallenge from "./InsertChallenge";
+import TaskCard from "./TaskCard";
 
 const steps = [
   "Um herauszufinden, ob ein Suchbaum die AVL-Balancebedingung erfüllt, nutzen die Katzen den Balancefaktor. Er zeigt an, wie sich die Höhen des linken und rechten Teilbaums eines Knotens unterscheiden. Mit seiner Hilfe können unausgeglichene Stellen im Baum schnell erkannt werden.",
@@ -34,7 +35,12 @@ export default function BalanceFactorChallenge({ initialRound = 0 }: { initialRo
     const facts = nodeFacts(tree);
     return <LevelScreen level={4} title="Balancefaktor" tutorialSteps={steps} showTutorialInitially={false} wideWorkspace
       confirmDisabled undoDisabled onDevBack={() => setComplete(false)} onDevSkip={() => setNextLevel(true)}
-      task={<div className="space-y-3 text-base"><h2 className="font-bold">Level 4 abgeschlossen!</h2><p>Ab jetzt können die Höhen und Balancefaktoren automatisch angezeigt werden.</p><p>BF = rechts − links</p><button className={button} onClick={() => setShowValues(value => !value)}>{showValues ? "Werte ausblenden" : "Werte automatisch anzeigen"}</button><p className="text-sm">L = linke Höhe · R = rechte Höhe. Die Rechnungen stehen unter dem Baum.</p></div>}
+      task={<TaskCard level={4} part={2} progress={{ current: 3, total: 3 }}
+        todo="Level 4 geschafft! Ab jetzt können die Höhen und Balancefaktoren automatisch angezeigt werden."
+        rule="BF = Höhe rechts − Höhe links"
+        tips={["L = linke Höhe · R = rechte Höhe. Die Rechnungen stehen unter dem Baum."]}>
+        <button className={`${button} self-start`} onClick={() => setShowValues(value => !value)}>{showValues ? "Werte ausblenden" : "Werte automatisch anzeigen"}</button>
+      </TaskCard>}
     >
       <div className="challenge-workspace">
         <h2 className="text-center text-xl font-extrabold">Alle drei Bäume geschafft!</h2>
@@ -116,17 +122,18 @@ function BalanceRound({ round, tree, manualValues, onNext, onPrevious }: { round
     undoDisabled={!history.length}
     onUndo={() => { if (history.length) { setState(history[history.length - 1]); setHistory(previous => previous.slice(0, -1)); setResult("editing"); setHint(""); } }}
     devBackHref="/tutorial?part=3" onDevBack={round > 0 ? onPrevious : undefined} onDevSkip={onNext}
-    task={<div className="balance-editor space-y-3 text-sm leading-relaxed">
-      <p className="text-base font-extrabold">4.{round + 1} · {round === 0 ? "Von unten nach oben" : round === 1 ? "Blätter sind vorbereitet" : "Selbstständig rechnen"}</p>
-      <div className="rounded-xl bg-blush p-3"><strong>BF = rechts − links</strong><br />Leer: Höhe 0 · Blatt: Höhe 1<br />Zulässig: −1, 0 und +1</div>
-      <p>{round === 0 ? "Berechne alle fünf Katzen." : round === 1 ? "Die Blätter sind ausgefüllt. Berechne die übrigen Katzen." : "Berechne die drei offenen Katzen. Die anderen Werte sind vorbereitet."}</p>
-      <p>{state.stage === "calculate" ? "Klicke eine Katze an und tippe Höhe links, Höhe rechts und BF. Der Fokus springt automatisch weiter; der letzte Wert übernimmt die Rechnung." : "Markiere alle Katzen mit BF kleiner als −1 oder größer als +1."}</p>
-      {state.stage === "mark" && <>
-        <p>Ausgewählt: {state.marked.length ? state.marked.join(", ") : "noch keine Katze"}.</p>
-        <button type="button" className={button} disabled={result !== "editing"} onClick={() => update({ ...state, stage: "calculate" })}>Rechnungen bearbeiten</button>
-      </>}
-      {state.stage === "calculate" && allSaved && <button type="button" className={button} disabled={result !== "editing"} onClick={() => update({ ...state, selected: undefined, stage: "mark" })}>Zur Markierung</button>}
-    </div>}
+    task={<TaskCard level={4} part={round} progress={{ current: round + 1, total: 3 }}
+      todo={result === "review" ? "Lies, was nicht stimmt, und korrigiere deine Eingaben."
+        : state.stage === "calculate" ? <>{round === 0 ? "Berechne alle fünf Katzen" : round === 1 ? "Die Blätter sind fertig: Berechne die übrigen Katzen" : "Berechne die drei offenen Katzen"}. Klicke eine Katze an und trage Höhe links, Höhe rechts und BF ein.</>
+          : "Markiere alle Katzen mit BF unter −1 oder über +1, dann „Bestätigen“."}
+      rule={<>BF = Höhe rechts − Höhe links · leer: Höhe 0 · Blatt: Höhe 1 · zulässig: −1, 0, +1</>}
+      tips={["Arbeite von unten nach oben: Erst die Kinder, dann ihre Eltern.", "Nach jeder Zahl springt der Fokus weiter; der letzte Wert übernimmt die Rechnung."]}>
+      <div className="flex flex-wrap items-center gap-2 text-[0.9em]">
+        {state.stage === "calculate" ? <span className="font-semibold">{savedCount}/{manualValues.length} Rechnungen</span> : <span className="font-semibold">Markiert: {state.marked.length ? state.marked.join(", ") : "noch keine Katze"}</span>}
+        {state.stage === "mark" && <button type="button" className={button} disabled={result !== "editing"} onClick={() => update({ ...state, stage: "calculate" })}>Rechnungen bearbeiten</button>}
+        {state.stage === "calculate" && allSaved && <button type="button" className={button} disabled={result !== "editing"} onClick={() => update({ ...state, selected: undefined, stage: "mark" })}>Zur Markierung</button>}
+      </div>
+    </TaskCard>}
   >
     <div className="challenge-workspace">
       <div className="text-center"><p className="text-lg font-extrabold">Baum {round + 1} von 3 · {state.stage === "calculate" ? "Höhen & BF berechnen" : "Ungleichgewichte markieren"}</p><p className="mt-1 text-sm">{state.stage === "calculate" ? `${savedCount} / ${manualValues.length} Rechnungen · Erst Kinder, dann ihre Eltern.` : "Klicke alle unausgeglichenen Katzen an, dann bestätige."}</p></div>

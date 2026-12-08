@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { isSearchTree, swapTreeValues, traceSearch, type TreeNode } from "@/lib/search-tree";
-import { completeLevel, noteMistake } from "@/lib/progress";
+import { completeLevel, noteMistake, noteSwap } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
 import TreeCategoryChallenge from "./TreeCategoryChallenge";
+import TaskCard from "./TaskCard";
 
 const steps = (target: number) => [
   "Die Katzen wurden bereits in Suchbäumen einsortiert. Trotzdem kommt es noch vor, dass eine Katze nicht gefunden werden kann, obwohl sie sich im Baum befindet. Offenbar haben sich beim Aufbau Fehler eingeschlichen.",
@@ -76,6 +77,7 @@ export default function RepairSearchChallenge() {
 
   function swap(first: number, second: number) {
     if (!canSwap || first === second) return;
+    noteSwap(2);
     setHistory(previous => [...previous, tree]);
     setTree(swapTreeValues(tree, first, second));
     setPath([]);
@@ -104,12 +106,14 @@ export default function RepairSearchChallenge() {
       setMessage("Letzten Tausch rückgängig gemacht. Prüfe den Baum mit „Suchen“.");
     }}
     devBackHref="/tutorial?part=1.3" onDevSkip={() => setNextLevel(true)}
-    task={<div className="flex flex-col gap-3 text-base leading-relaxed lg:text-[max(14px,calc(24*var(--u)))]">
-      <p className="font-extrabold">2.1 · Suchen & Tauschen</p>
-      <p>Finde Katze <strong>{target}</strong> mit „Suchen“.</p>
-      <div className="rounded-xl bg-blush p-3">{!hasSearched ? "Beobachte zuerst die Suche. Findet sie die Katze?" : status === "found" ? "Geschafft! Die Suche funktioniert wieder." : "Stelle die Suchbaumordnung wieder her: Ziehe eine Katze auf eine andere, um beide zu tauschen."}</div>
-      {canSwap && <p className="text-sm">Alternativ: zwei Katzen nacheinander anklicken.</p>}
-    </div>}
+    task={<TaskCard level={2} part={0} title="Suchen & Tauschen"
+      todo={status === "found" ? "Geschafft! Die Suche findet die Katze wieder. Weiter zu Level 3."
+        : running ? "Beobachte, welchen Weg die Suche nimmt."
+          : !hasSearched ? <>Klicke auf „Suchen“ und beobachte den Weg zu Katze <strong>{target}</strong>.</>
+            : status === "idle" ? "Prüfe deinen Tausch mit „Suchen“."
+              : "Finde die Katzen, die falsch sitzen, und tausche sie: Ziehe eine Katze auf die andere."}
+      rule="Die Suche geht bei kleineren Zahlen nach links, bei größeren nach rechts. Sitzt eine Katze falsch, verläuft sie sich."
+      tips={["Statt zu ziehen kannst du zwei Katzen auch nacheinander anklicken.", "Für die Challenge zählt jeder Tausch, auch ein zurückgenommener."]} />}
   >
     <div className="challenge-workspace">
       <div className="text-center" aria-live="polite">

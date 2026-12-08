@@ -10,6 +10,7 @@ import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
 import LeftRightRotationChallenge from "./LeftRightRotationChallenge";
+import TaskCard from "./TaskCard";
 
 function rotationInfo(direction: RotationDirection) {
   return direction === "left"
@@ -99,14 +100,17 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
       setSelected(undefined);
       setMessage("Letzten Schritt rückgängig gemacht. Du kannst erneut ziehen.");
     }}
-    task={<div className="space-y-3 text-sm leading-relaxed">
-      <p className="text-base font-extrabold">{info.level}.{round + 1} · {round === 0 ? `Die erste ${info.title}` : round === 1 ? "Ein Ast braucht einen neuen Platz" : "Einen ganzen Teilbaum mitnehmen"}</p>
-      <div className="rounded-xl bg-blush p-3"><strong>{direction === "left" ? "Rechtes" : "Linkes"} Kind nach {info.drag} oben ziehen.</strong><br />Der Elternknoten wird zum Drehpunkt und rückt nach {info.drag} unten.</div>
-      <p>{state.shelf ? `Ziehe den Ast ab Katze ${state.shelf.value} von der Ablage auf einen beliebigen freien Ast. Entscheide selbst, wo er hingehört.` : "Die Katzen, Sitzflächen und Äste folgen deiner Ziehbewegung. Ziehe weit genug und lass los."}</p>
-      <p className="text-xs">BF = Höhe rechts − Höhe links. {showBalance ? "Die Werte werden automatisch berechnet." : "Die Anzeige ist in den Einstellungen ausgeschaltet: Rechne selbst."}</p>
-      <p className="text-xs">Eine Rotation pro Baum. Ein neuer Versuch ist mit „Rückgängig“ möglich.</p>
-      <p className="text-xs">Tastatur: Kindkatze fokussieren, dann {info.arrow} oder Enter. Ast einsetzen: mit Tab einen freien Ast wählen und Enter drücken.</p>
-    </div>}
+    task={<TaskCard level={info.level} part={round} progress={{ current: round + 1, total: 3 }}
+      todo={result === "error" ? "Mache den letzten Schritt mit „Rückgängig“ rückgängig und versuche es neu."
+        : state.shelf ? <>Ziehe den Ast ab Katze <strong>{state.shelf.value}</strong> von der Ablage an den richtigen freien Platz.</>
+          : state.moves === 0 ? <>Ziehe die {info.child} Kindkatze nach {info.drag} oben, bis die Rotation einrastet.</>
+            : "Prüfe die Balancefaktoren und klicke auf „Bestätigen“."}
+      rule={<>{direction === "left" ? "Rechtes" : "Linkes"} Kind nach {info.drag} oben ziehen. Der Elternknoten ist der Drehpunkt und rückt nach {info.drag} unten.</>}
+      tips={[
+        "Eine Rotation pro Baum. Ziehe weit genug und lass dann los.",
+        showBalance ? "BF = Höhe rechts − Höhe links, die Werte werden automatisch berechnet." : "Die BF-Anzeige ist in den Einstellungen aus: Rechne selbst.",
+        `Tastatur: Kindkatze fokussieren, dann ${info.arrow} oder Enter. Ast: mit Tab einen freien Platz wählen, Enter.`,
+      ]} />}
   >
     <div className="challenge-workspace">
       <div className="text-center"><p className="text-lg font-extrabold">Baum {round + 1} von 3 · Nach {info.drag} drehen</p><p className="mt-1 text-sm">{state.shelf ? "Ast auf der Ablage wieder einsetzen" : direction === "left" ? "Rechtslastigen Kratzbaum ausgleichen" : "Linkslastigen Kratzbaum ausgleichen"}</p></div>

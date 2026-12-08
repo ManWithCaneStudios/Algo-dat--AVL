@@ -64,7 +64,8 @@
   --lvl-side-h: max(44px, calc(96 * var(--u)));
   --lvl-side-icon: max(24px, calc(46 * var(--u)));
   --lvl-panel-w: calc(490 * var(--u));
-  --lvl-panel-h: calc(570 * var(--u));
+  /* The task panel reaches down to the bottom edge; the actions in the middle do not reach that far left. */
+  --lvl-panel-h: calc(100dvh - max(84px, 196 * var(--u)) - max(24px, 44 * var(--u)));
   --lvl-panel-head: max(44px, calc(80 * var(--u)));
   --lvl-panel-text: max(1rem, calc(30 * var(--u)));
 }

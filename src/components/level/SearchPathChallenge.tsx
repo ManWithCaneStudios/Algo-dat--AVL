@@ -8,6 +8,7 @@ import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
 import RepairSearchChallenge from "./RepairSearchChallenge";
+import TaskCard from "./TaskCard";
 
 const steps = [
   "Die Katzen sind nun ordentlich einsortiert. Jetzt müssen wir lernen, sie schnell wiederzufinden. Suche die vorgegebene Zahl im Suchbaum und folge dabei dem richtigen Pfad.",
@@ -60,11 +61,10 @@ export default function SearchPathChallenge() {
       onUndo={() => { setPath(previous => previous.slice(0, -1)); setError(""); }}
       undoDisabled={path.length === 0 || complete}
       onConfirm={confirm} confirmDisabled={path.length === 0 || complete}
-      task={<div className="flex flex-col gap-3 text-base leading-relaxed lg:text-[max(14px,calc(24*var(--u)))]">
-        <p className="font-extrabold">1.3 · Suchpfad verfolgen</p>
-        <p>Suche Katze <strong>{target}</strong>. Klicke den Weg von der Wurzel bis zu ihr an.</p>
-        <div className="rounded-xl bg-blush p-3"><strong>Vergleiche:</strong><br />Gesuchte Zahl kleiner → links.<br />Größer → rechts.<br />Gleich → gefunden!</div>
-      </div>}
+      task={<TaskCard level={1} part={2} title="Suchpfad verfolgen" progress={{ current: round + 1, total: pathChallenges.length }}
+        todo={complete ? "Level 1 geschafft! Weiter zu Level 2." : <>Suche Katze <strong>{target}</strong>: Klicke den Weg von der Wurzel bis zu ihr an, dann „Bestätigen“.</>}
+        rule="kleiner → links · größer → rechts · gleich → gefunden"
+        tips={["„Rückgängig“ nimmt den letzten Schritt zurück."]} />}
     >
       <div className="challenge-workspace">
         {complete ? <div className="challenge-result text-center" role="status">

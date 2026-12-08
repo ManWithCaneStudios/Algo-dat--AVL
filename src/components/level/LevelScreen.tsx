@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleHelp, Code, House } from "lucide-react";
-import { enterLevel } from "@/lib/progress";
+import { enterLevel, noteUndo } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import LevelBackground from "./LevelBackground";
+import LevelToast from "./LevelToast";
 import PauseMenu from "./PauseMenu";
 import TaskPanel from "./TaskPanel";
 import TutorialDialog from "./TutorialDialog";
@@ -179,7 +180,7 @@ export default function LevelScreen({
       <div className="mx-4 my-5 flex justify-center gap-[max(12px,calc(38*var(--u)))] lg:absolute lg:inset-x-0 lg:bottom-[calc(42*var(--u))] lg:m-0">
         <button
           type="button"
-          onClick={onUndo}
+          onClick={() => { noteUndo(level); onUndo?.(); }}
           disabled={undoDisabled}
           className={`${actionButton} border-[3px] border-line bg-cream-light hover:border-[#d2c6a9] hover:bg-white disabled:cursor-not-allowed disabled:opacity-40`}
         >
@@ -201,6 +202,7 @@ export default function LevelScreen({
         onClose={() => setTutorialOpen(false)}
       />
       <PauseMenu level={level} open={pauseOpen} onClose={closePause} />
+      <LevelToast />
     </main>
   );
 }

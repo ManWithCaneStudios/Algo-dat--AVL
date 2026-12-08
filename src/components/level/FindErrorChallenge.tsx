@@ -7,6 +7,7 @@ import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
 import SearchPathChallenge from "./SearchPathChallenge";
+import TaskCard from "./TaskCard";
 
 const steps = [
   "Gut gemacht! Jetzt wissen die Katzen schon besser, wie ein binärer Suchbaum aussehen muss. Allerdings passieren beim Einordnen noch immer Fehler. Manchmal landet eine Katze an der falschen Stelle und bringt die Ordnung des gesamten Suchbaums durcheinander.",
@@ -67,11 +68,10 @@ export default function FindErrorChallenge() {
         setPhase(correct === errorTrees.length ? "complete" : "review");
       }}
       confirmDisabled={!finished || phase !== "answering"}
-      task={<div className="flex flex-col gap-3 text-base leading-relaxed lg:text-[max(14px,calc(24*var(--u)))]">
-        <p className="font-extrabold">1.2 · Fehler finden</p>
-        <p>Welche Katzen sitzen falsch? Markiere alle. Erneutes Anklicken wählt eine Katze wieder ab.</p>
-        <div className="rounded-xl bg-blush p-3"><strong>Merke:</strong> Prüfe auch die Vorfahren. Die Regel gilt für den gesamten Teilbaum.</div>
-      </div>}
+      task={<TaskCard level={1} part={1} title="Fehler finden" progress={{ current: Math.min(answers.length + 1, errorTrees.length), total: errorTrees.length }}
+        todo={phase === "complete" ? "Alle Fehler gefunden! Weiter zu 1.3." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine Auswahl mit „Bestätigen“." : <>Klicke alle Katzen an, die falsch sitzen. Dann „{current === errorTrees.length - 1 ? "Auswahl übernehmen" : "Nächster Baum"}“.</>}
+        rule="Prüfe auch die Vorfahren: Die Regel gilt für den ganzen Teilbaum."
+        tips={["Ein zweiter Klick wählt eine Katze wieder ab.", "Es können auch mehrere Katzen falsch sitzen."]} />}
     >
       <div className="challenge-workspace">
         {phase === "answering" ? <>

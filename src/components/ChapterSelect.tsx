@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Check, Lightbulb, Lock, PawPrint, Play, Star, Trophy } from "lucide-react";
+import { CHALLENGES } from "@/lib/challenges";
 import { useHydrated } from "@/lib/hydrated";
 import { CHAPTERS, LEVEL_COUNT, levelHref, levelInfo, type LevelInfo } from "@/lib/levels";
 import { currentLevel, isUnlocked, leaveLevel, starCount, useProgress, type Progress } from "@/lib/progress";
@@ -59,6 +60,10 @@ function LevelRow({ info, progress, current }: { info: LevelInfo; progress: Prog
             <p className={`text-[max(0.75rem,calc(17*var(--u)))] font-bold tracking-wide uppercase ${state === "locked" ? "" : "text-forest"}`}>Level {info.level}{isCurrent ? " · als Nächstes" : ""}</p>
             <h3 className="text-[max(1.125rem,calc(30*var(--u)))] leading-tight font-extrabold">{info.title}</h3>
             <p className={`mt-1 text-[max(0.875rem,calc(20*var(--u)))] leading-snug ${state === "locked" ? "" : "text-ink/75"}`}>{info.description}</p>
+            <p className={`mt-1.5 flex items-start gap-1.5 text-[max(0.8125rem,calc(18*var(--u)))] leading-snug ${state === "locked" ? "" : "text-ink/80"}`}>
+              <Star aria-hidden="true" strokeWidth={1.75} fill={stars >= 2 ? "#f5c542" : "none"} stroke={state === "locked" ? "currentColor" : "#c4901d"} className="mt-[0.1em] size-[1.1em] shrink-0" />
+              <span><strong>Challenge „{CHALLENGES[info.level].title}“:</strong> {CHALLENGES[info.level].text}</span>
+            </p>
             {info.parts.length > 1 && <ul aria-label="Teilaufgaben" className="mt-2 flex flex-wrap gap-1.5">
               {info.parts.map((part, index) => <li key={part} className={`rounded-full px-2.5 py-0.5 text-[max(0.75rem,calc(16*var(--u)))] font-semibold ${state === "locked" ? "bg-[#e2dbca]" : "bg-blush text-ink/80"}`}>{info.level}.{index + 1} {part}</li>)}
             </ul>}
@@ -107,8 +112,8 @@ export default function ChapterSelect() {
   const allStars = stars === LEVEL_COUNT * 2;
   const next = current ?? LEVEL_COUNT;
   const greeting = !ready ? "\u00a0"
-    : current === undefined ? (allStars ? "Unglaublich! Jede Katze hat ein sicheres Zuhause, und das ganz ohne Fehler. Du bist ein echter AVL-Profi!"
-      : "Alle Level geschafft! Zwei Sterne gibt es für ein Level ohne Fehler. Holst du dir überall die volle Punktzahl?")
+    : current === undefined ? (allStars ? "Unglaublich! Jede Katze hat ein sicheres Zuhause, und jede Challenge ist gemeistert. Du bist ein echter AVL-Profi!"
+      : "Alle Level geschafft! Den zweiten Stern gibt es für die Challenge eines Levels. Holst du dir überall die volle Punktzahl?")
       : done === 0 ? "Hallo! Hier siehst du alle Level auf einen Blick. Fang mit Level 1 an: Die Katzen brauchen deine Hilfe beim Ordnen."
         : `Schön, dass du wieder da bist! Als Nächstes wartet Level ${next}: ${levelInfo(next).title}.`;
 
@@ -148,7 +153,7 @@ export default function ChapterSelect() {
         </Link>
         <p className="flex items-center justify-center gap-[max(10px,calc(18*var(--u)))] text-[max(0.8125rem,calc(18*var(--u)))] text-ink/70">
           <span className="flex items-center gap-1"><Stars earned={1} className="[&_svg]:size-[1.25em]" /> geschafft</span>
-          <span className="flex items-center gap-1"><Stars earned={2} className="[&_svg]:size-[1.25em]" /> ohne Fehler</span>
+          <span className="flex items-center gap-1"><Stars earned={2} className="[&_svg]:size-[1.25em]" /> mit Challenge</span>
         </p>
         <div className="mt-auto hidden rounded-(--lvl-radius) border-2 border-dashed sm:block border-[#d9cfb6] p-[max(12px,calc(20*var(--u)))] text-[max(0.875rem,calc(19*var(--u)))] leading-snug">
           <p className="flex items-center gap-1.5 font-extrabold"><Lightbulb aria-hidden="true" strokeWidth={2} className="size-[1.1em] text-[#c4901d]" />Tipp der Mentorkatze</p>
@@ -195,7 +200,7 @@ export default function ChapterSelect() {
           <Trophy aria-hidden="true" strokeWidth={1.75} className={`size-[max(36px,calc(56*var(--u)))] shrink-0 ${allStars ? "text-[#c4901d]" : ""}`} />
           <p className="text-[max(0.9375rem,calc(21*var(--u)))] leading-snug">
             <strong>{allStars ? "Ziel erreicht!" : "Das große Ziel"}</strong><br />
-            {allStars ? `Alle ${LEVEL_COUNT * 2} Sterne gesammelt. Jede Katze hat ein sicheres Zuhause, und alle sind sehr stolz auf dich.` : `Sammle alle ${LEVEL_COUNT * 2} Sterne: Löse jedes Level ohne Fehler.`}
+            {allStars ? `Alle ${LEVEL_COUNT * 2} Sterne gesammelt. Jede Katze hat ein sicheres Zuhause, und alle sind sehr stolz auf dich.` : `Sammle alle ${LEVEL_COUNT * 2} Sterne: Schaffe in jedem Level die Challenge.`}
           </p>
         </div>
       </div>

@@ -11,6 +11,7 @@ import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import EditTreeScene, { type EditMode } from "./EditTreeScene";
 import LeftRotationChallenge from "./LeftRotationChallenge";
+import TaskCard from "./TaskCard";
 
 export type EditKind = "insert" | "delete";
 type Round = { tree?: TreeNode; value: number; followPath?: boolean; mark?: "changed" | "unbalanced" };
@@ -248,8 +249,8 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
           : state.mode === "mark" ? (data.mark === "changed" ? "Katzen mit verändertem Balancefaktor markieren" : "Katzen markieren, die die AVL-Regel verletzen")
             : "Geschafft!";
   const goal = kind === "insert"
-    ? [<><strong>Suchbaumregel:</strong> kleiner → links, größer → rechts. Die neue Katze sitzt dort, wo die Suche nach ihr endet.</>, <><strong>BF = rechts − links</strong><br />Zulässig: −1, 0 und +1</>, <><strong>Zulässig:</strong> −1, 0 und +1<br />Alles darüber oder darunter verletzt die AVL-Regel.</>][step]
-    : [<><strong>Blatt löschen:</strong> Die Katze hat keine Kinder, ihr Platz bleibt einfach leer.</>, <><strong>Ein Kind:</strong> Das Kind rückt mitsamt seinem Ast auf den leeren Platz.</>, <><strong>Zwei Kinder:</strong> Der Nachfolger rückt nach, die kleinste Katze im rechten Teilbaum.</>][step];
+    ? ["kleiner → links, größer → rechts. Die neue Katze sitzt dort, wo die Suche nach ihr endet.", "BF = Höhe rechts − Höhe links. Zulässig sind −1, 0 und +1.", "Ein BF unter −1 oder über +1 verletzt die AVL-Regel."][step]
+    : ["Ohne Kinder bleibt der Platz einfach leer.", "Mit einem Kind rückt das Kind samt seinem ganzen Ast nach.", "Mit zwei Kindern rückt der Nachfolger nach: die kleinste Katze im rechten Teilbaum."][step];
 
   return <LevelScreen level={info.level} title={info.title} tutorialSteps={[...stepInfo.steps]} showTutorialInitially={round === 0} wideWorkspace
     confirmLabel={state.mode === "done" ? "Weiter" : "Bestätigen"} onConfirm={confirm} confirmDisabled={state.mode !== "done" && state.mode !== "mark"}
@@ -259,19 +260,21 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
       say("Letzten Schritt rückgängig gemacht.");
     }}
     devBackHref={info.back} onDevBack={onPrevious} onDevSkip={onNext}
-    task={<div className="space-y-3 text-sm leading-relaxed">
-      <p className="text-base font-extrabold">{info.level}.{step + 1} · {stepInfo.title}</p>
-      <div className="rounded-xl bg-blush p-3">{goal}</div>
-      <p>{state.mode === "path" ? `Klicke den Suchpfad für Katze ${value} von der Wurzel an. Am Ende des Weges ist ihr freier Platz.`
-        : state.mode === "place" ? `Ziehe Katze ${value} aus dem Katzenkorb auf ihren freien Platz (+), oder klicke erst sie und dann den Platz an.`
-          : state.mode === "delete" ? `Ziehe Katze ${value} in die Transportbox, oder klicke erst sie und dann die Box an.`
-            : state.mode === "fill" ? "Ziehe die Katze, die nachrücken soll, auf den leeren Platz, oder klicke sie an."
-              : state.mode === "mark" ? `${markTask} Klicke sie an und prüfe mit „Bestätigen“.`
-                : "Weiter geht es mit „Weiter“."}</p>
-      {state.mode === "mark" && <p>Markiert: {state.marked.length ? list(state.marked) : "noch keine Katze"}.</p>}
-      {showBadges && <p className="text-xs">BF = Höhe rechts − Höhe links. {showBalance ? "Die Werte werden automatisch berechnet." : "Die Anzeige ist in den Einstellungen ausgeschaltet: Rechne selbst."}</p>}
-      <p className="text-xs">Tastatur: Katze mit Tab wählen und Enter drücken; danach Platz oder Transportbox ebenso.</p>
-    </div>}
+    task={<TaskCard level={info.level} part={step} progress={{ current: round + 1, total: count }}
+      todo={state.mode === "path" ? <>Klicke den Suchpfad für Katze <strong>{value}</strong> von der Wurzel an. Am Ende wartet ihr freier Platz.</>
+        : state.mode === "place" ? <>Ziehe Katze <strong>{value}</strong> aus dem Korb auf ihren freien Platz (+).</>
+          : state.mode === "delete" ? <>Ziehe Katze <strong>{value}</strong> in die Transportbox.</>
+            : state.mode === "fill" ? "Ziehe die Katze, die nachrücken soll, auf den leeren Platz."
+              : state.mode === "mark" ? <>{markTask} Dann „Bestätigen“.</>
+                : "Geschafft! Weiter geht es mit „Weiter“."}
+      rule={goal}
+      tips={[
+        ...(state.mode === "place" || state.mode === "delete" || state.mode === "fill" ? ["Statt zu ziehen: erst die Katze anklicken, dann das Ziel."] : []),
+        ...(showBadges ? [showBalance ? "BF = Höhe rechts − Höhe links, die Werte werden automatisch berechnet." : "Die BF-Anzeige ist in den Einstellungen aus: Rechne selbst."] : []),
+        "Tastatur: Katze mit Tab wählen und Enter drücken, danach Platz oder Transportbox ebenso.",
+      ]}>
+      {state.mode === "mark" && <p className="text-[0.9em] font-semibold">Markiert: {state.marked.length ? list(state.marked) : "noch keine Katze"}</p>}
+    </TaskCard>}
   >
     <div className="challenge-workspace">
       <div className="text-center"><p className="text-lg font-extrabold">Baum {round + 1} von {count} · {header}</p><p className="mt-1 text-sm">{status}</p></div>

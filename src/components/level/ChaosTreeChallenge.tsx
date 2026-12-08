@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { findImbalance, isSearchTree, swapTreeValues, traceSearch, type TreeNode } from "@/lib/search-tree";
 import { type BranchSide, type LeftRotation } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
-import { completeLevel, noteMistake } from "@/lib/progress";
+import { completeLevel, noteMistake, noteSwap } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
 import SearchTree from "./SearchTree";
 import FreeroamChallenge from "./FreeroamChallenge";
+import TaskCard from "./TaskCard";
 
 type Phase = "rotate" | "search" | "swap" | "done";
 type Snapshot = { tree: TreeNode; shelf?: TreeNode; slot?: { parent: number; side: BranchSide }; rotations: number; misplaced?: { parent: number; side: BranchSide; expected: number; expectedSide: BranchSide } };
@@ -111,6 +112,7 @@ export default function ChaosTreeChallenge() {
   const canSwap = phase === "swap" && !searching;
   function swap(first: number, second: number) {
     if (!canSwap || first === second) return;
+    noteSwap(11);
     setSwapHistory(previous => [...previous, tree]);
     setState({ ...state, tree: swapTreeValues(tree, first, second) });
     setPath([]); setSelected(undefined); setError(false); setScene(value => value + 1);
@@ -153,17 +155,17 @@ export default function ChaosTreeChallenge() {
       }
     }}
     devBackHref="/tutorial?part=10.3" onDevSkip={() => { window.clearInterval(timer.current); setSearching(false); setPath([]); if (phase === "rotate" || phase === "search") setPhase("swap"); else setNextLevel(true); }}
-    task={<div className="space-y-3 text-sm leading-relaxed">
-      <p className="text-base font-extrabold">11.{inSwap ? 2 : 1} · {inSwap ? "Die Reihenfolge wiederherstellen" : "Den Kratzbaum ausgleichen"}</p>
-      <p>Finde Katze <strong>{target}</strong>.</p>
-      <div className="rounded-xl bg-blush p-3">{phase === "rotate"
-        ? "Prüfe die Balancefaktoren und gleiche den Baum mit Rotationen aus. Klicke dann auf „Suchen“."
-        : phase === "search" ? "Die Suche läuft durch den ausgeglichenen Baum. Findet sie die Katze?"
-          : phase === "swap" ? "Stelle die Suchbaumordnung durch Tauschen wieder her. Ziehe eine Katze auf eine andere, um beide zu tauschen."
-            : "Geschafft! Ausgeglichen und richtig sortiert."}</div>
-      {phase === "rotate" && <p className="text-xs">BF = Höhe rechts − Höhe links.{showBalance ? "" : " Die Anzeige ist in den Einstellungen ausgeschaltet: Rechne selbst."} Bis zu zwei Rotationen, „Rückgängig“ setzt einen Schritt zurück.</p>}
-      {phase === "swap" && <p className="text-xs">Alternativ: zwei Katzen nacheinander anklicken. Tauschen verändert keine Äste, die Balance bleibt erhalten.</p>}
-    </div>}
+    task={<TaskCard level={11} part={inSwap ? 1 : 0}
+      todo={phase === "rotate" ? (error ? "Mache den Schritt mit „Rückgängig“ rückgängig und versuche es neu."
+        : state.shelf ? <>Ziehe den Ast ab Katze <strong>{state.shelf.value}</strong> von der Ablage an den richtigen freien Platz.</>
+          : state.rotations === 0 ? "Finde die unausgeglichene Katze und gleiche den Baum mit einer Rotation aus."
+            : "Ist der Baum jetzt ausgeglichen? Dann klicke auf „Suchen“.")
+        : phase === "search" ? (searching ? <>Beobachte die Suche nach Katze <strong>{target}</strong>.</> : "Die Suche ist gescheitert. Klicke auf „Was ist da los?“.")
+          : phase === "swap" ? <>Tausche die Katzen, die falsch sitzen, und finde Katze <strong>{target}</strong> mit „Suchen“.</>
+            : "Geschafft! Ausgeglichen und richtig sortiert. Weiter zu Level 12."}
+      rule={inSwap ? "Tauschen verändert keine Äste: Die Balance bleibt erhalten, nur die Reihenfolge wird repariert." : "Gleiche Vorzeichen: eine Rotation. Ein Knick braucht eine Doppelrotation."}
+      tips={inSwap ? ["Statt zu ziehen kannst du zwei Katzen auch nacheinander anklicken.", "Für die Challenge zählt jeder Tausch, auch ein zurückgenommener."]
+        : ["Bis zu zwei Rotationen sind möglich.", showBalance ? "BF = Höhe rechts − Höhe links, die Werte werden automatisch berechnet." : "Die BF-Anzeige ist in den Einstellungen aus: Rechne selbst."]} />}
   >
     <div className="challenge-workspace">
       <div className="text-center" aria-live="polite">

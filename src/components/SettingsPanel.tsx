@@ -106,7 +106,7 @@ function ProgressSection() {
       <div className="flex flex-col gap-[0.75em] py-[0.85em]">
         <p className="text-[0.9em]">
           <strong>{done} von {LEVEL_COUNT}</strong> Leveln geschafft · <strong>{starCount(progress)} von {LEVEL_COUNT * 2}</strong> Sternen gesammelt.
-          <span className="block text-[0.9em] text-ink/70">Ein Stern für jedes geschaffte Level, zwei Sterne, wenn es ohne Fehler klappt.</span>
+          <span className="block text-[0.9em] text-ink/70">Ein Stern für jedes geschaffte Level, ein zweiter für die Challenge des Levels.</span>
         </p>
         {confirming ? (
           <div role="alertdialog" aria-label="Fortschritt wirklich löschen?" className="flex flex-wrap items-center gap-[0.6em] rounded-[0.7em] bg-[#fff0d6] p-[0.7em]">
@@ -157,7 +157,7 @@ export default function SettingsPanel({ compact = false, className = "" }: { com
       <Section title="Tutorial">
         <ToggleRow label="Balancefaktor anzeigen" description={compact ? undefined : "Der Balancefaktor wird ab Level 5 automatisch berechnet und angezeigt."}
           checked={settings.showBalance} onChange={showBalance => updateSettings({ showBalance })} animate={ready} />
-        <ToggleRow label="Hinweise anzeigen" description={compact ? undefined : "Die Mentorkatze erklärt jede neue Aufgabe von selbst. Über das Fragezeichen kannst du sie jederzeit rufen."}
+        <ToggleRow label="Hinweise anzeigen" description={compact ? undefined : "Die Mentorkatze erklärt neue Aufgaben von selbst, und im Aufgaben-Panel stehen zusätzliche Tipps."}
           checked={settings.hints} onChange={hints => updateSettings({ hints })} animate={ready} />
       </Section>
       <div className="flex flex-col items-center gap-[0.4em]">
