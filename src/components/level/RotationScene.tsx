@@ -6,9 +6,10 @@ import { attachBranch, liftLeftChild, liftRightChild, type LeftRotation, type Br
 import { nodeFacts } from "@/lib/tutorial-exercises";
 import { useSettings } from "@/lib/settings";
 import catFront from "../../../public/assets/cat-front.png";
+import { dockArea, useSceneDock } from "./sceneDock";
 
 type Point = { x: number; y: number };
-type Placed = Point & { node: TreeNode; spread: number };
+type Placed = Point & { node: TreeNode; spread: number; scale?: number };
 type Preview = { before: TreeNode; after: TreeNode; beforeShelf?: TreeNode; afterShelf?: TreeNode; from?: Map<number, Point>; rotation?: LeftRotation };
 type Drag = { kind: "rotate" | "branch"; value: number; start: Point; delta: Point; plan?: LeftRotation };
 type Slot = Point & { parent: number; side: BranchSide; width: number };
@@ -25,13 +26,17 @@ function layout(tree: TreeNode | undefined, shelf = false): Map<number, Placed> 
   if (tree) visit(tree, shelf ? 930 : 400, shelf ? 535 : 140, shelf ? 65 : 185);
   return result;
 }
+const SHELF = ["shelf"];
+
 function edges(tree: TreeNode | undefined): [number, number][] {
   if (!tree) return [];
   return [...(tree.left ? [[tree.value, tree.left.value] as [number, number], ...edges(tree.left)] : []), ...(tree.right ? [[tree.value, tree.right.value] as [number, number], ...edges(tree.right)] : [])];
 }
 
-export default function RotationScene({ tree, shelf, selectedValue, locked, rotationDisabled = false, direction = "left", onRotate, onAttach, onMessage }: {
+export default function RotationScene({ tree, shelf, selectedValue, locked, rotationDisabled = false, direction = "left", docked = false, onRotate, onAttach, onMessage }: {
   tree: TreeNode; shelf?: TreeNode; selectedValue?: number; locked: boolean; rotationDisabled?: boolean; direction?: RotationDirection | "both";
+  /** Die Ablage liegt in der Seitenleiste (`[data-dock="shelf"]`) statt rechts in der Szene. */
+  docked?: boolean;
   onRotate: (plan: LeftRotation) => void; onAttach: (tree: TreeNode, parent: number, side: BranchSide) => void; onMessage: (message: string) => void;
 }) {
   const id = useId().replaceAll(":", "");
@@ -54,35 +59,50 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
     ? "Ziehe eine Kindkatze schräg nach oben auf den Platz ihres Elternknotens. Der Elternknoten ist der Drehpunkt."
     : `Für diese Rotation ziehst du das ${direction === "left" ? "rechte" : "linke"} Kind nach ${dragWord(direction)} oben. Sein Elternknoten ist der Drehpunkt.`;
   useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
+  const dock = useSceneDock(svgRef, SHELF, docked);
 
   const beforeTree = preview?.before ?? tree;
   const afterTree = preview?.after ?? tree;
   const beforeShelf = preview ? preview.beforeShelf : shelf;
   const afterShelf = preview ? preview.afterShelf : shelf;
-  const before = new Map([...layout(beforeTree), ...layout(beforeShelf, true)]);
-  const after = new Map([...layout(afterTree), ...layout(afterShelf, true)]);
+  // Without its own shelf the scene only needs the width of the tree.
+  const viewWidth = docked ? 820 : 1100;
+  const baseY = Math.max(650, ...[...layout(beforeTree).values(), ...layout(afterTree).values()].map(p => p.y + 70));
+  // A free spot sits exactly where the child would appear, so two spots never share a position.
+  // Spots below the fourth level are never needed for a rotation and would leave the scene.
+  const slots: Slot[] = shelf ? [...layout(tree).values()].filter(p => p.y < 140 + 3 * 150).flatMap(p => (["left", "right"] as const).filter(side => !p.node[side])
+    .map(side => ({ parent: p.node.value, side, x: p.x + (side === "left" ? -1 : 1) * p.spread, y: p.y + 150, width: p.spread < 92.5 ? 64 : 80 }))) : [];
+  const viewHeight = Math.max(750, baseY + 40, ...slots.map(slot => slot.y + 40));
+  const area = dockArea(dock, "shelf", viewWidth, viewHeight);
+  /** Positions of a branch on the shelf: centred in the side panel and shrunk if it would not fit. */
+  function shelfLayout(branch: TreeNode | undefined): Map<number, Placed> {
+    const placed = layout(branch, true);
+    if (!area || !placed.size) return placed;
+    const all = [...placed.values()];
+    const left = Math.min(...all.map(p => p.x)) - 58, right = Math.max(...all.map(p => p.x)) + 58;
+    const top = Math.min(...all.map(p => p.y)) - 130, bottom = Math.max(...all.map(p => p.y)) + (showBalance ? 48 : 22);
+    const scale = Math.max(0.4, Math.min(1, (area.w - 24) / (right - left), (area.h - 24) / (bottom - top)));
+    return new Map(all.map(p => [p.node.value, { ...p, x: area.cx + (p.x - (left + right) / 2) * scale, y: area.cy + (p.y - (top + bottom) / 2) * scale, scale }]));
+  }
+  const before = new Map([...layout(beforeTree), ...shelfLayout(beforeShelf)]);
+  const after = new Map([...layout(afterTree), ...shelfLayout(afterShelf)]);
   const points = new Map<number, Placed>();
   for (const [value, original] of before) {
     const start = preview?.from?.get(value) ?? original;
     const end = after.get(value) ?? original;
     let x = start.x + (end.x - start.x) * progress;
     let y = start.y + (end.y - start.y) * progress;
+    const scale = (original.scale ?? 1) + ((end.scale ?? 1) - (original.scale ?? 1)) * progress;
     // Separate arcs make the rising child and descending parent readable.
     if (preview?.rotation?.pivot === value) x += Math.sin(progress * Math.PI) * (preview.rotation.direction === "left" ? -35 : 35);
     if (preview?.rotation?.lifted === value) y -= Math.sin(progress * Math.PI) * 60;
     if (!preview && drag?.kind === "branch" && layout(shelf, true).has(value)) { x += drag.delta.x; y += drag.delta.y; }
-    points.set(value, { ...original, x, y });
+    points.set(value, { ...original, x, y, scale });
   }
   const beforeEdges = [...edges(beforeTree), ...edges(beforeShelf)];
   const afterEdges = [...edges(afterTree), ...edges(afterShelf)];
   const edgeKeys = new Set([...beforeEdges, ...afterEdges].map(([a, b]) => `${a}:${b}`));
   const facts = new Map([...nodeFacts(tree), ...(shelf ? nodeFacts(shelf) : [])].map(f => [f.node.value, f]));
-  // A free spot sits exactly where the child would appear, so two spots never share a position.
-  // Spots below the fourth level are never needed for a rotation and would leave the scene.
-  const slots: Slot[] = shelf ? [...layout(tree).values()].filter(p => p.y < 140 + 3 * 150).flatMap(p => (["left", "right"] as const).filter(side => !p.node[side])
-    .map(side => ({ parent: p.node.value, side, x: p.x + (side === "left" ? -1 : 1) * p.spread, y: p.y + 150, width: p.spread < 92.5 ? 64 : 80 }))) : [];
-  const baseY = Math.max(650, ...[...layout(beforeTree).values(), ...layout(afterTree).values()].map(p => p.y + 70));
-  const viewHeight = Math.max(750, baseY + 40, ...slots.map(slot => slot.y + 40));
   function nearestSlot(position: Point): Slot | undefined {
     return slots.filter(slot => Math.abs(position.x - slot.x) < 44 && position.y > slot.y - 112 && position.y < slot.y + 20)
       .sort((a, b) => Math.hypot(position.x - a.x, position.y - a.y + 48) - Math.hypot(position.x - b.x, position.y - b.y + 48))[0];
@@ -144,7 +164,7 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
     if (!shelf || locked || settling) return;
     const attached = attachBranch(tree, parent, side, shelf);
     const from = new Map<number, Point>();
-    if (delta) for (const [value, p] of layout(shelf, true)) from.set(value, { x: p.x + delta.x, y: p.y + delta.y });
+    if (delta) for (const [value, p] of shelfLayout(shelf)) from.set(value, { x: p.x + delta.x, y: p.y + delta.y });
     setPreview({ before: tree, beforeShelf: shelf, after: attached, from });
     setDrag(undefined); progressRef.current = 0; setProgress(0);
     animate(1, () => onAttach(attached, parent, side));
@@ -160,7 +180,7 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
       if (!cancelled && target) attach(target.parent, target.side, current.delta);
       else {
         const from = new Map<number, Point>();
-        for (const [value, p] of layout(shelf, true)) from.set(value, { x: p.x + current.delta.x, y: p.y + current.delta.y });
+        for (const [value, p] of shelfLayout(shelf)) from.set(value, { x: p.x + current.delta.x, y: p.y + current.delta.y });
         setPreview({ before: tree, beforeShelf: shelf, after: tree, afterShelf: shelf, from });
         setDrag(undefined); progressRef.current = 0; setProgress(0);
         animate(1, () => onMessage("Der Ast bleibt auf der Ablage. Ziehe ihn auf einen freien linken oder rechten Ast. Ob die Platzierung stimmt, prüfst du anschließend mit „Bestätigen“."));
@@ -189,14 +209,16 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
     animate(1, () => onRotate(plan));
   }
 
-  return <svg ref={svgRef} viewBox={`0 0 1100 ${viewHeight}`} className="rotation-scene" role="group" aria-label={`Kratzbaum für ${direction === "left" ? "Linksrotation" : direction === "right" ? "Rechtsrotation" : "Doppelrotation"}`} data-preview-progress={progress.toFixed(3)}>
+  return <svg ref={svgRef} viewBox={`0 0 ${viewWidth} ${viewHeight}`} className="rotation-scene" role="group" aria-label={`Kratzbaum für ${direction === "left" ? "Linksrotation" : direction === "right" ? "Rechtsrotation" : "Doppelrotation"}`} data-preview-progress={progress.toFixed(3)}>
     <defs>
       <pattern id={`${id}-rope`} width="22" height="14" patternUnits="userSpaceOnUse"><rect width="22" height="14" fill="#e7bc8e" /><path d="M0 3 Q11 13 22 3" fill="none" stroke="#c7986b" strokeWidth="1.2" /></pattern>
       <filter id={`${id}-glow`} x="-40%" y="-30%" width="180%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="4" floodColor="#e8b72e" /></filter>
     </defs>
-    <rect x="805" y="370" width="280" height="360" rx="24" fill="#faf6ec" stroke="#cbd0b8" strokeWidth="3" strokeDasharray="8 5" />
-    <text x="945" y="401" textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Ablage</text>
-    {!shelf && !preview?.afterShelf && <text x="945" y="440" textAnchor="middle" fontSize="15" fill="#52604d">Platz für einen ganzen Ast</text>}
+    {!docked && <>
+      <rect x="805" y="370" width="280" height="360" rx="24" fill="#faf6ec" stroke="#cbd0b8" strokeWidth="3" strokeDasharray="8 5" />
+      <text x="945" y="401" textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Ablage</text>
+      {!shelf && !preview?.afterShelf && <text x="945" y="440" textAnchor="middle" fontSize="15" fill="#52604d">Platz für einen ganzen Ast</text>}
+    </>}
     <g stroke="#44372c" strokeWidth="2">
       {[...new Set([...nodeFacts(beforeTree), ...nodeFacts(afterTree)].filter(f => !f.node.left && !f.node.right).map(f => f.node.value))].map(value => {
         const p = points.get(value)!;
@@ -208,12 +230,14 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
       {[...edgeKeys].map(key => {
         const [a, b] = key.split(":").map(Number);
         const p = points.get(a)!, q = points.get(b)!;
+        // Branches on the shelf may be drawn smaller; their ropes shrink with them.
+        const scale = Math.min(p.scale ?? 1, q.scale ?? 1);
         const direction = q.x < p.x ? -1 : 1;
-        const offset = Math.min(36, Math.abs(q.x - p.x) * .2);
-        const dx = q.x - direction * offset - (p.x + direction * offset), dy = q.y - p.y - 5;
+        const offset = Math.min(36 * scale, Math.abs(q.x - p.x) * .2);
+        const dx = q.x - direction * offset - (p.x + direction * offset), dy = q.y - p.y - 5 * scale;
         const opacity = !preview ? 1 : beforeEdges.some(e => e[0] === a && e[1] === b) ? afterEdges.some(e => e[0] === a && e[1] === b) ? 1 : 1 - progress : progress;
-        return <rect key={key} x="-10" width="20" height={Math.hypot(dx, dy).toFixed(5)} fill={`url(#${id}-rope)`} opacity={opacity}
-          transform={`translate(${p.x + direction * offset} ${p.y + 12}) rotate(${(Math.atan2(dy, dx) * 180 / Math.PI - 90).toFixed(5)})`} />;
+        return <rect key={key} x={-10 * scale} width={20 * scale} height={Math.hypot(dx, dy).toFixed(5)} fill={`url(#${id}-rope)`} opacity={opacity}
+          transform={`translate(${p.x + direction * offset} ${p.y + 12 * scale}) rotate(${(Math.atan2(dy, dx) * 180 / Math.PI - 90).toFixed(5)})`} />;
       })}
       <rect x="65" y={baseY} width="705" height="18" rx="9" fill="#e7bc8e" />
     </g>
@@ -232,7 +256,7 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
       const onShelf = layout(shelf, true).has(value);
       const highlighted = selected === value || preview?.rotation?.pivot === value;
       const canDrag = !locked && !settling && (shelf ? value === shelf.value : !rotationDisabled);
-      return <g key={value} transform={`translate(${p.x} ${p.y})`} className="tree-cat rotation-cat" data-highlighted={highlighted} data-rotation-cat={value}
+      return <g key={value} transform={`translate(${p.x} ${p.y})${p.scale !== undefined && p.scale !== 1 ? ` scale(${p.scale.toFixed(4)})` : ""}`} className="tree-cat rotation-cat" data-highlighted={highlighted} data-rotation-cat={value}
         role="button" tabIndex={canDrag ? 0 : -1} aria-disabled={!canDrag} aria-label={onShelf && shelf?.value === value ? `Ast ab Katze ${value} ziehen` : `Katze ${value} rotieren`}
         style={{ cursor: canDrag ? "grab" : "default", touchAction: "none" }}
         onPointerDown={event => start(value, event)} onPointerMove={move} onPointerUp={event => release(event)} onPointerCancel={event => release(event, true)}

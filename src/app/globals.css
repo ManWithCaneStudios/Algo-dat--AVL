@@ -64,8 +64,14 @@
   --lvl-side-h: max(44px, calc(96 * var(--u)));
   --lvl-side-icon: max(24px, calc(46 * var(--u)));
   --lvl-panel-w: calc(490 * var(--u));
-  /* The task panel reaches down to the bottom edge; the actions in the middle do not reach that far left. */
-  --lvl-panel-h: calc(100dvh - max(84px, 196 * var(--u)) - max(24px, 44 * var(--u)));
+  --lvl-panel-top: max(84px, calc(196 * var(--u)));
+  --lvl-panel-h: calc(570 * var(--u));
+  /* Abstand zwischen Aufgabe und Steuerungskarte */
+  --lvl-card-gap: calc(10 * var(--u));
+  /* So hoch bleibt das Aufgaben-Panel mindestens, wenn die Steuerungskarte viel Platz braucht */
+  --lvl-panel-min: calc(330 * var(--u));
+  /* Seitenleiste direkt unter den Hilfe-/Code-Buttons */
+  --lvl-side-top: calc(max(84px, calc(200 * var(--u))) + 2 * var(--lvl-side-h) + 59 * var(--u));
   --lvl-panel-head: max(44px, calc(80 * var(--u)));
   --lvl-panel-text: max(1rem, calc(30 * var(--u)));
 }
@@ -89,6 +95,11 @@ body {
   min-height: 0;
   animation: fade-up 250ms ease-out both;
 }
+/* Fortschritt und Rückmeldungen stehen in der Steuerungskarte: Der Baum bekommt den ganzen Arbeitsbereich,
+   nur eine Antwortreihe darunter (Level 3) behält die letzte Zeile. */
+.challenge-workspace > .challenge-tree { grid-row: 2; }
+.challenge-workspace > .challenge-tree:first-child { grid-row: 1 / 3; }
+.challenge-workspace > .challenge-tree:only-child { grid-row: 1 / -1; }
 .challenge-tree-image {
   overflow: visible;
   position: absolute;
@@ -101,7 +112,7 @@ body {
   outline: none;
 }
 .tree-cat[data-error="true"] .tree-cat-pendant { stroke: #b84d32; stroke-width: 3; }
-.balance-review { grid-row: auto; margin: 0 auto; justify-content: flex-start; }
+.balance-review { margin: 0 auto; justify-content: flex-start; }
 .balance-node-popover {
   position: absolute;
   z-index: 20;
@@ -266,4 +277,34 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .level-current-seat, .level-peek, .pause-breathe, .pause-thread { animation: none; }
   .pause-zzz text { animation: none; opacity: 1; }
+}
+
+/* Levelscreen: Steuerungskarte unter der Aufgabe und Seitenleiste rechts (Blaupause „Main screen“) */
+.control-card,
+.side-card {
+  border: 2px solid #d9d5c8;
+  border-radius: max(16px, calc(30 * var(--u)));
+  background: #f6efe6;
+  box-shadow: 0 8px 24px -16px rgb(20 20 20 / 0.3);
+}
+.control-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: max(8px, calc(14 * var(--u)));
+  padding: max(12px, calc(18 * var(--u))) max(14px, calc(30 * var(--u)));
+  text-align: center;
+  font-size: max(0.875rem, calc(20 * var(--u)));
+  line-height: 1.35;
+  color: #2f433a;
+}
+.side-card {
+  display: flex;
+  flex-direction: column;
+  gap: max(6px, calc(10 * var(--u)));
+  padding: max(10px, calc(16 * var(--u))) max(10px, calc(18 * var(--u)));
+}
+.side-card-compact {
+  gap: max(6px, calc(8 * var(--u)));
+  padding: max(8px, calc(12 * var(--u))) max(10px, calc(16 * var(--u)));
 }

@@ -9,6 +9,7 @@ import { useTutorialExercises } from "./TutorialExercises";
 import BalanceFactorChallenge from "./BalanceFactorChallenge";
 import SearchTree from "./SearchTree";
 import TaskCard from "./TaskCard";
+import { choiceButton, TreeProgress } from "./ControlCard";
 
 const categories: { value: TreeCategory; title: string; hint: string }[] = [
   { value: "unordered", title: "Binärer Baum ohne Suchbaumordnung", hint: "Die Zahlen verletzen die Suchbaumregel." },
@@ -51,26 +52,26 @@ export default function TreeCategoryChallenge() {
       setPhase(correct === categoryTrees.length ? "complete" : "review");
     }}
     confirmDisabled={!finished || phase !== "answering"}
-    task={<TaskCard level={3} part={0} title="Bäume einordnen" progress={{ current: Math.min(answers.length + 1, categoryTrees.length), total: categoryTrees.length }}
+    task={<TaskCard level={3} part={0} title="Bäume einordnen"
       todo={phase === "complete" ? "Alle fünf richtig! Weiter zu Level 4." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine Zuordnung mit „Bestätigen“." : "Wähle unter dem Baum die passende Kategorie."}
       rule="AVL-Baum = Suchbaumordnung + an jeder Katze unterscheiden sich die Teilbaumhöhen um höchstens 1."
       tips={["Prüfe zuerst die Ordnung, dann die Höhen.", "Mit „Rückgängig“ änderst du die letzte Zuordnung."]} />}
+    controls={<>
+      <TreeProgress current={Math.min(answers.length + 1, categoryTrees.length)} total={categoryTrees.length} />
+      {phase === "answering" && finished && <p role="status">Alle fünf Bäume sind eingeordnet. Prüfe deine Zuordnung mit „Bestätigen“.<span className="mt-1 block text-[0.85em] text-ink/70">Mit „Rückgängig“ kannst du sie noch korrigieren.</span></p>}
+      {phase === "review" && <p role="status">{correct} von 5 richtig. Die Erklärungen stehen beim Baum.</p>}
+      {phase === "complete" && <p role="status">Alle fünf richtig eingeordnet!</p>}
+    </>}
   >
     <div className="challenge-workspace">
       {phase === "answering" ? <>
-        <div className="text-center" aria-live="polite">
-          <p className="text-lg font-extrabold">{finished ? "Alle fünf Bäume sind eingeordnet" : `Baum ${current + 1} von 5`}</p>
-          <div className="mt-2 flex justify-center gap-2" aria-label={`${answers.length} von 5 beantwortet`}>
-            {categoryTrees.map((_, index) => <span key={index} className={`h-2 w-8 rounded-full ${index < answers.length ? "bg-forest" : "bg-sage-light"}`} />)}
-          </div>
-        </div>
         <div className="challenge-tree" key={current}><SearchTree tree={categoryTrees[current]} /></div>
-        {finished ? <p className="rounded-2xl bg-cream-light px-5 py-3 text-center font-semibold" role="status">Prüfe deine Zuordnung mit „Bestätigen“.<span className="mt-1 block text-sm font-normal">Mit „Rückgängig“ kannst du sie noch korrigieren.</span></p> :
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Baumkategorien">
-            {categories.map(category => <button key={category.value} type="button" className={`${buttonClass} flex flex-col items-center justify-center gap-1 text-sm`} onClick={() => choose(category.value)}>
-              <span>{category.title}</span><span className="text-xs leading-snug font-normal text-ink/75">{category.hint}</span>
-            </button>)}
-          </div>}
+        {!finished && <div className="row-start-3 flex flex-wrap justify-center gap-[max(8px,calc(20*var(--u)))]" role="group" aria-label="Baumkategorien">
+          {categories.map(category => <button key={category.value} type="button" title={category.hint}
+            className={`${choiceButton} w-full text-[max(0.875rem,calc(20*var(--u)))] sm:w-[max(170px,calc(262*var(--u)))]`} onClick={() => choose(category.value)}>
+            {category.title}
+          </button>)}
+        </div>}
       </> : phase === "review" ? <div className="challenge-result" role="status">
         <h2 className="text-2xl font-extrabold">{correct} von 5 richtig</h2>
         <p>Diese Kratzbäume gehören in eine andere Kategorie:</p>

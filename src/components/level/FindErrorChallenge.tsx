@@ -8,6 +8,7 @@ import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
 import SearchPathChallenge from "./SearchPathChallenge";
 import TaskCard from "./TaskCard";
+import { CardHeading, cardPrimary, TreeProgress } from "./ControlCard";
 
 const steps = [
   "Gut gemacht! Jetzt wissen die Katzen schon besser, wie ein binärer Suchbaum aussehen muss. Allerdings passieren beim Einordnen noch immer Fehler. Manchmal landet eine Katze an der falschen Stelle und bringt die Ordnung des gesamten Suchbaums durcheinander.",
@@ -68,32 +69,33 @@ export default function FindErrorChallenge() {
         setPhase(correct === errorTrees.length ? "complete" : "review");
       }}
       confirmDisabled={!finished || phase !== "answering"}
-      task={<TaskCard level={1} part={1} title="Fehler finden" progress={{ current: Math.min(answers.length + 1, errorTrees.length), total: errorTrees.length }}
+      task={<TaskCard level={1} part={1} title="Fehler finden"
         todo={phase === "complete" ? "Alle Fehler gefunden! Weiter zu 1.3." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine Auswahl mit „Bestätigen“." : <>Klicke alle Katzen an, die falsch sitzen. Dann „{current === errorTrees.length - 1 ? "Auswahl übernehmen" : "Nächster Baum"}“.</>}
         rule="Prüfe auch die Vorfahren: Die Regel gilt für den ganzen Teilbaum."
         tips={["Ein zweiter Klick wählt eine Katze wieder ab.", "Es können auch mehrere Katzen falsch sitzen."]} />}
+      controls={<>
+        <TreeProgress current={Math.min(answers.length + 1, errorTrees.length)} total={errorTrees.length} />
+        {phase === "answering" && !finished && <>
+          <div role="status" aria-atomic="true">
+            <CardHeading>{selection.length > 1 ? "Ausgewählte Katzen" : "Ausgewählte Katze"}</CardHeading>
+            <p className="mt-1">{selection.length ? selection.join(", ") : "Noch keine Katze ausgewählt"}</p>
+          </div>
+          <button type="button" disabled={selection.length === 0} className={`${cardPrimary} w-[max(180px,calc(240*var(--u)))]`}
+            onClick={() => { if (selection.length) { setAnswers(previous => [...previous, selection]); setSelection([]); setHistory([]); } }}>
+            {current === errorTrees.length - 1 ? "Auswahl übernehmen" : "Nächster Baum"}
+          </button>
+        </>}
+        {phase === "answering" && finished && <p role="status">Alle fünf Bäume sind bearbeitet. Prüfe deine Auswahl mit „Bestätigen“.<span className="mt-1 block text-[0.85em] text-ink/70">Mit „Rückgängig“ kannst du deine letzte Auswahl korrigieren.</span></p>}
+        {phase === "review" && <p role="status">{correct} von 5 richtig. Die Erklärungen stehen beim Baum.</p>}
+        {phase === "complete" && <p role="status">Alle Fehler gefunden!</p>}
+      </>}
     >
       <div className="challenge-workspace">
         {phase === "answering" ? <>
-          <div className="text-center" aria-live="polite">
-            <p className="text-lg font-extrabold">{finished ? "Alle fünf Bäume sind bearbeitet" : `Baum ${current + 1} von 5`}</p>
-            <div className="mt-2 flex justify-center gap-2" aria-label={`${answers.length} von 5 beantwortet`}>
-              {errorTrees.map((_, i) => <span key={i} className={`h-2 w-8 rounded-full ${i < answers.length ? "bg-forest" : "bg-sage-light"}`} />)}
-            </div>
-          </div>
           <div className="challenge-tree" key={current}>
             <SearchTree tree={errorTrees[current].tree}
               onSelectNode={finished ? undefined : toggle}
               selectedValues={finished ? answers[current] : selection} />
-          </div>
-          <div className="rounded-2xl bg-cream-light px-4 py-3 text-center font-semibold" role="status">
-            {finished ? "Prüfe deine Auswahl mit „Bestätigen“." : "Welche Katzen sitzen am falschen Platz?"}
-            <span className="mt-1 block text-sm font-normal">{finished ? "Mit „Rückgängig“ kannst du deine letzte Auswahl korrigieren." : `Ausgewählt: ${selection.length ? selection.join(", ") : "noch keine Katze"}`}</span>
-            {!finished && <button type="button" disabled={selection.length === 0}
-              className={`${buttonClass} mt-2 disabled:cursor-not-allowed disabled:opacity-40`}
-              onClick={() => { if (selection.length) { setAnswers(previous => [...previous, selection]); setSelection([]); setHistory([]); } }}>
-              {current === errorTrees.length - 1 ? "Auswahl übernehmen" : "Nächster Baum"}
-            </button>}
           </div>
         </> : phase === "review" ? <div className="challenge-result" role="status">
           <h2 className="text-2xl font-extrabold">{correct} von 5 richtig</h2>

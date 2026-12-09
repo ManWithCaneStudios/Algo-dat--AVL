@@ -11,6 +11,7 @@ import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import FreeroamScene from "./FreeroamScene";
 import TaskCard from "./TaskCard";
+import { BasketPanel, BoxPanel, CardHeading, CardMessage, cardButtonSmall, cardIconPrimary, ShelfPanel } from "./ControlCard";
 
 const steps = [
   "Geschafft, die Katzen haben ihr Zuhause gefunden! Ab jetzt bist du selbst für den Kratzbaum verantwortlich. Hier gibt es keine festen Aufgaben mehr: Zeig, was du gelernt hast.",
@@ -38,7 +39,6 @@ export default function FreeroamChallenge() {
   const [message, setMessage] = useState("Probiere alles aus: einfügen, löschen, suchen, drehen und tauschen.");
   const [warning, setWarning] = useState(false);
   const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [path, setPath] = useState<number[]>([]);
   const [found, setFound] = useState<number>();
   const [searching, setSearching] = useState(false);
@@ -168,36 +168,42 @@ export default function FreeroamChallenge() {
           })}
           <li className="flex items-start gap-2 pl-[calc(1.15em+0.5rem)]"><span><strong>Ablage:</strong> Ast → freier Platz</span></li>
         </ul>
-        <div className="flex flex-wrap gap-2 text-[0.9em]">
-          <button type="button" onClick={reset} disabled={searching} className="inline-flex items-center gap-1.5 rounded-xl border border-forest px-3 py-1.5 font-bold text-forest hover:bg-sage-light disabled:opacity-50"><RotateCcw aria-hidden="true" className="size-4" />Zurücksetzen</button>
-          <button type="button" onClick={newTree} disabled={searching} className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3 py-1.5 font-bold text-cream-light hover:bg-forest-dark disabled:opacity-50"><RefreshCw aria-hidden="true" className="size-4" />Neuer Baum</button>
+      </>} />}
+    controls={<>
+      <form onSubmit={search} className="flex w-full flex-col items-center gap-[max(6px,calc(10*var(--u)))]" role="search" aria-label="Katze suchen">
+        <label htmlFor="freeroam-search"><CardHeading>Katze suchen</CardHeading></label>
+        <div className="flex w-full gap-[max(8px,calc(16*var(--u)))]">
+          <input id="freeroam-search" type="number" min={0} max={999} value={query} onChange={event => setQuery(event.target.value)} placeholder="Katzennummer"
+            className="h-[max(40px,calc(56*var(--u)))] min-w-0 flex-1 rounded-[max(12px,calc(18*var(--u)))] border-2 border-transparent bg-[#f0e6dc] px-[0.8em] text-center placeholder:text-ink/50 focus:border-forest focus:outline-none" />
+          <button type="submit" disabled={searching} aria-label="Suchen" className={cardIconPrimary}>
+            <Search aria-hidden="true" strokeWidth={2.5} className="size-[max(20px,calc(30*var(--u)))]" />
+          </button>
         </div>
-      </>}>
-      <ul className="flex flex-wrap gap-1.5 text-[0.82em] font-semibold" aria-label="Zustand des Kratzbaums">
-        {status.map(item => <li key={item.label} className={`flex items-center gap-1 rounded-full px-2 py-0.5 ${item.ok ? "bg-[#dfe8d0] text-forest" : "bg-[#f7ddc4] text-[#8a4b1f]"}`}><span aria-hidden="true">{item.ok ? "✓" : "!"}</span>{item.label}<span className="sr-only">: {item.ok ? "in Ordnung" : "noch nicht"}</span></li>)}
-      </ul>
-    </TaskCard>}
+      </form>
+      {path.length > 0 && <p>Weg: {path.join(" → ")}</p>}
+      <div className="flex flex-col items-center gap-[max(4px,calc(8*var(--u)))]">
+        <p className="font-bold">{treeValues(tree).length} Katzen im Kratzbaum</p>
+        <ul className="flex flex-wrap justify-center gap-1.5 text-[0.82em] font-semibold" aria-label="Zustand des Kratzbaums">
+          {status.map(item => <li key={item.label} className={`flex items-center gap-1 rounded-full px-2 py-0.5 ${item.ok ? "bg-[#dfe8d0] text-forest" : "bg-[#f7ddc4] text-[#8a4b1f]"}`}><span aria-hidden="true">{item.ok ? "✓" : "!"}</span>{item.label}<span className="sr-only">: {item.ok ? "in Ordnung" : "noch nicht"}</span></li>)}
+        </ul>
+      </div>
+      <CardMessage tone={warning ? "error" : "info"}>{message}</CardMessage>
+      <div className="flex flex-wrap justify-center gap-2 text-[0.9em]">
+        <button type="button" onClick={reset} disabled={searching} className={cardButtonSmall}><RotateCcw aria-hidden="true" className="size-[1.1em]" />Zurücksetzen</button>
+        <button type="button" onClick={newTree} disabled={searching} className={cardButtonSmall}><RefreshCw aria-hidden="true" className="size-[1.1em]" />Neuer Baum</button>
+      </div>
+    </>}
+    side={<>
+      <BasketPanel compact />
+      <BoxPanel compact />
+      <ShelfPanel empty={!state.inventory.length} hint="Übrige Äste landen hier" grow />
+    </>}
   >
     <div className="challenge-workspace">
-      <div className="flex flex-wrap items-center justify-center gap-3 text-center">
-        <p className="text-lg font-extrabold">{treeValues(tree).length} Katzen im Kratzbaum</p>
-        {searchOpen
-          ? <form onSubmit={search} className="flex items-center gap-2" role="search">
-            <label className="sr-only" htmlFor="freeroam-search">Gesuchte Katze</label>
-            <input id="freeroam-search" autoFocus type="number" min={0} max={999} value={query} onChange={event => setQuery(event.target.value)} placeholder="Zahl" className="w-24 rounded-xl border-2 border-line bg-white px-3 py-1.5 text-base focus:border-forest focus:outline-none" />
-            <button type="submit" disabled={searching} className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3 py-1.5 font-bold text-cream-light hover:bg-forest-dark disabled:opacity-50"><Search aria-hidden="true" className="size-4" />Suchen</button>
-          </form>
-          : <button type="button" onClick={() => setSearchOpen(true)} aria-label="Katze suchen" className="inline-flex items-center gap-1.5 rounded-xl border-2 border-line bg-cream-light px-3 py-1.5 font-bold hover:bg-white"><Search aria-hidden="true" className="size-5" />Suchen</button>}
-        {path.length > 0 && <p className="w-full text-sm">Weg: {path.join(" → ")}</p>}
-      </div>
-      {/* Keep clear of the help and code buttons that reach into the wide workspace on large screens. */}
-      <div className="challenge-tree lg:mr-[calc(60*var(--u))]">
-        <FreeroamScene key={scene} state={state} pathValues={path} foundValue={found} locked={searching}
+      <div className="challenge-tree">
+        <FreeroamScene key={scene} docked state={state} pathValues={path} foundValue={found} locked={searching}
           onInsert={insert} onAttach={attach} onDelete={remove} onSwap={swap} onRotate={rotate}
           onMessage={text => { setWarning(false); setMessage(text); }} />
-      </div>
-      <div className={`rounded-2xl border px-4 py-3 text-center text-sm ${warning ? "border-amber-700/30 bg-[#fff0d6]" : "border-line bg-cream-light"}`} role="status" aria-atomic="true">
-        <p>{message}</p>
       </div>
     </div>
   </LevelScreen>;

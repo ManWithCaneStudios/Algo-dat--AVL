@@ -10,6 +10,7 @@ import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
 import ChaosTreeChallenge from "./ChaosTreeChallenge";
 import TaskCard from "./TaskCard";
+import { CardMessage, ShelfPanel, TreeProgress } from "./ControlCard";
 
 export type DoubleRotationKind = "left-right" | "right-left";
 type Step = { direction: RotationDirection; pivot: number; lifted: number };
@@ -141,7 +142,7 @@ function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: {
       setSelected(undefined);
       setMessage("Letzten Schritt rückgängig gemacht. Du kannst erneut ziehen.");
     }}
-    task={<TaskCard level={info.level} part={round} progress={{ current: round + 1, total: 3 }}
+    task={<TaskCard level={info.level} part={round}
       todo={result === "error" ? "Mache die Schritte mit „Rückgängig“ rückgängig und versuche es neu."
         : state.shelf ? <>Ziehe den Ast ab Katze <strong>{state.shelf.value}</strong> von der Ablage an den richtigen freien Platz.</>
           : state.rotations.length === 0 ? <>Schritt 1: Ziehe die Enkelkatze{show(k.grandchild)} nach {word(info.first)} oben.</>
@@ -151,23 +152,23 @@ function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: {
       tips={[
         "Zwei Rotationen pro Baum. Der Name der Rotation verrät die Reihenfolge.",
         "Tastatur: Kindkatze fokussieren, dann ← / → oder Enter. Ast: mit Tab einen freien Platz wählen, Enter.",
-      ]}>
-      <ol className="space-y-1 text-[0.9em]">
-        {[0, 1].map(index => <li key={index} className={`flex items-center gap-2 rounded-lg px-2 py-1 ${stepDone(index) ? "bg-[#dfe8d0]" : "bg-cream-light"}`}>
+      ]} />}
+    controls={<>
+      <TreeProgress current={round + 1} total={3} />
+      <ol className="w-full space-y-1 text-left text-[0.9em]" aria-label={status}>
+        {[0, 1].map(index => <li key={index} className={`flex items-center gap-2 rounded-[max(10px,calc(14*var(--u)))] px-2 py-1 ${stepDone(index) ? "bg-[#dfe8d0]" : "bg-[#f0e6dc]"}`}>
           <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[0.75em] font-bold ${stepDone(index) ? "bg-forest text-cream-light" : "border-2 border-forest/40 text-forest"}`}>{stepDone(index) ? "✓" : index + 1}</span>
           <span>{index === 0
             ? <><strong>{rotationName(info.first)}</strong> · Drehpunkt: {info.childAdj} Kind{show(k.child)}</>
             : <><strong>{rotationName(info.second)}</strong> · Drehpunkt: oberste Katze{show(k.top)}</>}</span>
         </li>)}
       </ol>
-    </TaskCard>}
+      <CardMessage tone={result === "error" ? "error" : "info"}>{message}</CardMessage>
+    </>}
+    side={<ShelfPanel empty={!state.shelf} />}
   >
     <div className="challenge-workspace">
-      <div className="text-center"><p className="text-lg font-extrabold">Baum {round + 1} von 3 · Erst {word(info.first)}, dann {word(info.second)} drehen</p><p className="mt-1 text-sm">{status}</p></div>
-      <div className="challenge-tree"><RotationScene direction="both" key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={false} rotationDisabled={state.rotations.length >= 2} onRotate={rotate} onAttach={attach} onMessage={setMessage} /></div>
-      <div className={`rounded-2xl border px-4 py-3 text-center text-sm ${result === "error" ? "border-amber-700/30 bg-[#fff0d6]" : "border-line bg-cream-light"}`} role="status">
-        <p>{message}</p>
-      </div>
+      <div className="challenge-tree"><RotationScene direction="both" docked key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={false} rotationDisabled={state.rotations.length >= 2} onRotate={rotate} onAttach={attach} onMessage={setMessage} /></div>
     </div>
   </LevelScreen>;
 }

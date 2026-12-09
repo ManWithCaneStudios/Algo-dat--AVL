@@ -8,6 +8,7 @@ import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
 import TreeCategoryChallenge from "./TreeCategoryChallenge";
 import TaskCard from "./TaskCard";
+import { CardHeading, CardMessage, cardButton, cardPrimary } from "./ControlCard";
 
 const steps = (target: number) => [
   "Die Katzen wurden bereits in Suchbäumen einsortiert. Trotzdem kommt es noch vor, dass eine Katze nicht gefunden werden kann, obwohl sie sich im Baum befindet. Offenbar haben sich beim Aufbau Fehler eingeschlichen.",
@@ -93,11 +94,14 @@ export default function RepairSearchChallenge() {
     setMessage(`Klicke auf „Suchen“ und beobachte den Weg zu Katze ${target}.`);
   }
 
+  function search() {
+    setPath([]); setSelected(undefined); setScene(previous => previous + 1); setStatus("searching"); setMessage("Die Suche startet bei der Wurzel …");
+  }
+
   if (nextLevel) return <TreeCategoryChallenge />;
 
   return <LevelScreen level={2} title="Suchen & Tauschen" tutorialSteps={steps(target)} wideWorkspace
-    confirmLabel="Suchen" confirmDisabled={running}
-    onConfirm={() => { setPath([]); setSelected(undefined); setScene(previous => previous + 1); setStatus("searching"); setMessage("Die Suche startet bei der Wurzel …"); }}
+    hideConfirm
     undoDisabled={running || history.length === 0}
     onUndo={() => {
       if (running || !history.length) return;
@@ -114,12 +118,21 @@ export default function RepairSearchChallenge() {
               : "Finde die Katzen, die falsch sitzen, und tausche sie: Ziehe eine Katze auf die andere."}
       rule="Die Suche geht bei kleineren Zahlen nach links, bei größeren nach rechts. Sitzt eine Katze falsch, verläuft sie sich."
       tips={["Statt zu ziehen kannst du zwei Katzen auch nacheinander anklicken.", "Für die Challenge zählt jeder Tausch, auch ein zurückgenommener."]} />}
+    controls={<>
+      <CardHeading>Gesuchte Katze: {target}</CardHeading>
+      <button type="button" disabled={running} onClick={search} className={`${cardPrimary} w-[max(180px,calc(240*var(--u)))]`}>Suchen</button>
+      <div className="w-full">
+        <p className="font-bold">Suchpfad</p>
+        <p className="mt-[max(4px,calc(8*var(--u)))] rounded-[max(10px,calc(14*var(--u)))] bg-[#f0e6dc] px-3 py-[max(6px,calc(10*var(--u)))]">{path.length ? path.join(" → ") : "Noch kein Suchpfad"}</p>
+      </div>
+      <CardMessage tone={status === "failed" || status === "invalid" ? "error" : status === "found" ? "success" : "info"}>{message}</CardMessage>
+      {status === "found" && <div className="flex flex-wrap justify-center gap-2">
+        <button type="button" onClick={() => setNextLevel(true)} className={cardPrimary}>Weiter zu Level 3</button>
+        <button type="button" onClick={reset} className={cardButton}>Aufgabe wiederholen</button>
+      </div>}
+    </>}
   >
     <div className="challenge-workspace">
-      <div className="text-center" aria-live="polite">
-        <p className="text-lg font-extrabold">Finde Katze {target}</p>
-        <p className="mt-1 text-sm">Markierter Weg: {path.length ? path.join(" → ") : "noch nicht gestartet"}</p>
-      </div>
       <div className="challenge-tree">
         <SearchTree key={scene} tree={tree} pathValues={path}
           selectedValues={selected !== undefined ? [selected] : path.length ? [path[path.length - 1]] : []}
@@ -131,13 +144,6 @@ export default function RepairSearchChallenge() {
             else if (selected !== undefined) swap(selected, value);
             else { setSelected(value); setMessage(`Katze ${value} ausgewählt. Wähle ihre Tauschpartnerin oder ziehe sie auf eine andere Katze.`); }
           }} />
-      </div>
-      <div className={`rounded-2xl border px-4 py-3 text-center text-sm ${status === "failed" || status === "invalid" ? "border-amber-700/30 bg-[#fff0d6]" : "border-line bg-cream-light"}`} role="status" aria-atomic="true">
-        <p>{message}</p>
-        {status === "found" && <div className="mt-2 flex flex-wrap justify-center gap-2">
-          <button type="button" onClick={() => setNextLevel(true)} className="rounded-xl bg-forest px-4 py-2 font-bold text-cream-light hover:bg-forest-dark">Weiter zu Level 3</button>
-          <button type="button" onClick={reset} className="rounded-xl border border-forest px-4 py-2 font-bold text-forest hover:bg-sage-light">Aufgabe wiederholen</button>
-        </div>}
       </div>
     </div>
   </LevelScreen>;

@@ -10,6 +10,8 @@ type TaskPanelProps = {
   /** Optional von außen gesteuert, damit der Levelscreen den Arbeitsbereich mitverschieben kann */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Ab lg eingeklappt als senkrechter Reiter (sonst bleibt nur der Kopf als Leiste stehen) */
+  verticalCollapse?: boolean;
 };
 
 /**
@@ -23,7 +25,9 @@ export default function TaskPanel({
   className = "",
   open: controlledOpen,
   onOpenChange,
+  verticalCollapse = true,
 }: TaskPanelProps) {
+  const vertical = verticalCollapse;
   const [internalOpen, setInternalOpen] = useState(true);
   const open = controlledOpen ?? internalOpen;
   const setOpen = (value: boolean) => (onOpenChange ? onOpenChange(value) : setInternalOpen(value));
@@ -39,7 +43,7 @@ export default function TaskPanel({
       <header
         // eingeklappt ab lg: senkrechter Reiter, Titel von unten nach oben, Pfeil darunter; der ganze Reiter klappt auf
         onClick={open ? undefined : () => setOpen(true)}
-        className={`flex h-(--lvl-panel-head) shrink-0 items-center gap-[calc(var(--lvl-icon)*0.9)] px-[calc(var(--lvl-icon)*1)] ${open ? "" : "lg:h-auto lg:cursor-pointer lg:flex-col-reverse lg:gap-[calc(var(--lvl-icon)*0.7)] lg:px-0 lg:py-[calc(var(--lvl-icon)*1.4)]"}`}
+        className={`flex h-(--lvl-panel-head) shrink-0 items-center gap-[calc(var(--lvl-icon)*0.9)] px-[calc(var(--lvl-icon)*1)] ${open ? "" : vertical ? "lg:h-auto lg:cursor-pointer lg:flex-col-reverse lg:gap-[calc(var(--lvl-icon)*0.7)] lg:px-0 lg:py-[calc(var(--lvl-icon)*1.4)]" : "cursor-pointer"}`}
       >
         <button
           type="button"
@@ -56,16 +60,16 @@ export default function TaskPanel({
             aria-hidden="true"
             strokeWidth={2}
             // Unter lg zeigt der Pfeil nach oben/unten, ab lg nach links (einklappen) bzw. rechts (ausklappen)
-            className={`size-(--lvl-icon) transition-transform duration-200 ${open ? "lg:-rotate-90" : "rotate-180 lg:rotate-90"}`}
+            className={`size-(--lvl-icon) transition-transform duration-200 ${vertical ? (open ? "lg:-rotate-90" : "rotate-180 lg:rotate-90") : open ? "" : "rotate-180"}`}
           />
         </button>
-        <h2 className={`text-(length:--lvl-panel-text) font-bold ${open ? "" : "lg:rotate-180 lg:[writing-mode:vertical-rl]"}`}>{title}</h2>
+        <h2 className={`text-(length:--lvl-panel-text) font-bold ${open || !vertical ? "" : "lg:rotate-180 lg:[writing-mode:vertical-rl]"}`}>{title}</h2>
       </header>
 
       <div
         id={bodyId}
         hidden={!open}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-(--lvl-radius) bg-cream-light p-[calc(var(--lvl-icon)*1.4)]"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-(--lvl-radius) border-[max(2px,calc(5*var(--u)))] border-[#d7d4c5] bg-[#f8f0e6] p-[calc(var(--lvl-icon)*1.2)]"
       >
         {children}
       </div>

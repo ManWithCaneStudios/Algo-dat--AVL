@@ -5,6 +5,7 @@ import type { TreeNode } from "@/lib/search-tree";
 import type { BranchSide } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
 import catFront from "../../../public/assets/cat-front.png";
+import { dockArea, useSceneDock } from "./sceneDock";
 
 /** What the player can do right now: follow the search path, seat the new cat, delete, fill the gap, mark cats. */
 export type EditMode = "path" | "place" | "delete" | "fill" | "mark" | "done";
@@ -39,6 +40,7 @@ function edgesOf(tree: TreeNode | undefined): [number, number][] {
   if (!tree) return [];
   return [...(tree.left ? [[tree.value, tree.left.value] as [number, number], ...edgesOf(tree.left)] : []), ...(tree.right ? [[tree.value, tree.right.value] as [number, number], ...edgesOf(tree.right)] : [])];
 }
+const BASKET = ["basket"], BOX = ["box"], NO_TOOLS: string[] = [];
 const leaves = (tree: TreeNode | undefined): number[] => !tree ? [] : !tree.left && !tree.right ? [tree.value] : [...leaves(tree.left), ...leaves(tree.right)];
 
 function Rope({ p, q, fill }: { p: Point; q: Point; fill: string }) {
@@ -63,8 +65,10 @@ function CatGlyph({ value, bf, glow, onPath, filter }: { value: number; bf?: num
   </>;
 }
 
-export default function EditTreeScene({ tree, mode, gap, basket, showBox, boxValue, badges = false, pathValues = [], markedValues = [], highlightValue, onCatClick, onInsert, onDelete, onFillGap, onMessage }: {
+export default function EditTreeScene({ tree, mode, gap, basket, showBox, boxValue, badges = false, docked = false, pathValues = [], markedValues = [], highlightValue, onCatClick, onInsert, onDelete, onFillGap, onMessage }: {
   tree?: TreeNode; mode: EditMode;
+  /** Korb und Transportbox liegen in der Seitenleiste (`[data-dock]`) statt rechts in der Szene. */
+  docked?: boolean;
   /** A cat that left its seat while its children still hang below it; shown as an empty seat. */
   gap?: number;
   /** The new cat waiting in the basket; `null` keeps the (now empty) basket in place so the tree does not jump. */
@@ -90,6 +94,7 @@ export default function EditTreeScene({ tree, mode, gap, basket, showBox, boxVal
     observer.observe(host);
     return () => observer.disconnect();
   }, []);
+  const dock = useSceneDock(svgRef, basket !== undefined ? BASKET : showBox ? BOX : NO_TOOLS, docked);
 
   const probe = treeLayout(tree);
   const treeWidth = probe.width;
@@ -98,15 +103,22 @@ export default function EditTreeScene({ tree, mode, gap, basket, showBox, boxVal
   const reserveSlots = showSlots || basket !== undefined;
   const deepest = Math.max(TOP, ...[...probe.cats.values()].map(p => p.y + (reserveSlots ? LEVEL_H : 0)));
   const baseY = deepest + 70;
-  const toolsHeight = (basket !== undefined ? TOOL_H.basket + 15 : 0) + (showBox ? TOOL_H.box : 0) + 20;
+  const toolsHeight = docked ? 0 : (basket !== undefined ? TOOL_H.basket + 15 : 0) + (showBox ? TOOL_H.box : 0) + 20;
   const viewHeight = Math.max(baseY + 40, toolsHeight, 620);
-  const viewWidth = Math.max(EDGE + Math.max(treeWidth, MIN_TREE_W) + PANEL_GAP + PANEL_W + 10, Math.round(viewHeight * aspect));
+  // Docked, the tools live in the side panel and the tree gets the whole scene.
+  const viewWidth = Math.max(docked ? 2 * EDGE + Math.max(treeWidth, MIN_TREE_W) : EDGE + Math.max(treeWidth, MIN_TREE_W) + PANEL_GAP + PANEL_W + 10, Math.round(viewHeight * aspect));
   const panelX = viewWidth - PANEL_W - 10;
-  const regionWidth = panelX - PANEL_GAP - EDGE;
+  const regionWidth = docked ? viewWidth - 2 * EDGE : panelX - PANEL_GAP - EDGE;
   const originX = EDGE + (regionWidth - treeWidth) / 2;
   const groundWidth = Math.max(treeWidth, MIN_TREE_W) + 60;
   const main = treeLayout(tree, originX);
   const basketY = 20, boxY = basket !== undefined ? basketY + TOOL_H.basket + 15 : 20;
+  // Where basket and box are drawn: in the side panel when docked, otherwise in the panel on the right.
+  const basketArea = dockArea(dock, "basket", viewWidth, viewHeight), boxArea = dockArea(dock, "box", viewWidth, viewHeight);
+  const basketSpot = !docked ? { x: panelX + PANEL_W / 2, y: basketY + 204, scale: 1 }
+    : basketArea && (scale => ({ x: basketArea.cx, y: basketArea.cy + 70 * scale, scale }))(Math.min(1, (basketArea.h - 8) / 150, (basketArea.w - 8) / 175));
+  const boxSpot = !docked ? { x: panelX, y: boxY, w: PANEL_W, h: TOOL_H.box, gx: panelX + PANEL_W / 2 - 70, gy: boxY + 46, scale: 1 }
+    : boxArea && (scale => ({ x: boxArea.x, y: boxArea.y, w: boxArea.w, h: boxArea.h, gx: boxArea.cx - 70 * scale, gy: boxArea.cy - 44 * scale, scale }))(Math.min(1, (boxArea.w - 16) / 150, (boxArea.h - 12) / 104));
   const waiting = typeof basket === "number" ? basket : undefined;
   const facts = new Map(tree ? nodeFacts(tree).map(f => [f.node.value, f.bf]) : []);
 
@@ -117,7 +129,8 @@ export default function EditTreeScene({ tree, mode, gap, basket, showBox, boxVal
       const slot = main.slots.find(s => Math.abs(p.x - s.x) < 42 && p.y > s.y - 120 && p.y < s.y + 30);
       return slot && { kind: "slot", slot };
     }
-    if (d.source.kind === "cat" && mode === "delete" && p.x > panelX && p.x < panelX + PANEL_W && p.y > boxY && p.y < boxY + TOOL_H.box) return { kind: "box" };
+    // Docked, the card title above the box counts as well.
+    if (d.source.kind === "cat" && mode === "delete" && boxSpot && p.x > boxSpot.x && p.x < boxSpot.x + boxSpot.w && p.y > boxSpot.y - (docked ? 50 : 0) && p.y < boxSpot.y + boxSpot.h) return { kind: "box" };
     if (d.source.kind === "cat" && mode === "fill" && gap !== undefined) {
       const spot = main.cats.get(gap)!;
       if (d.source.value !== gap && Math.abs(p.x - spot.x) < 60 && p.y > spot.y - 135 && p.y < spot.y + 30) return { kind: "gap" };
@@ -251,15 +264,17 @@ export default function EditTreeScene({ tree, mode, gap, basket, showBox, boxVal
     })}
 
     {/* Basket with the new cat */}
-    {basket !== undefined && <g>
-      <rect x={panelX} y={basketY} width={PANEL_W} height={TOOL_H.basket} rx="24" fill="#faf6ec" stroke="#cbd0b8" strokeWidth="3" />
-      <text x={panelX + PANEL_W / 2} y={basketY + 32} textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Katzenkorb</text>
-      <path d={`M${panelX + PANEL_W / 2 - 80} ${basketY + 160} h160 l-14 44 h-132 z`} fill={`url(#${id}-weave)`} stroke="#7a5430" strokeWidth="2" />
-      {basket === null && <text x={panelX + PANEL_W / 2} y={basketY + 120} textAnchor="middle" fontSize="15" fill="#52604d">Der Korb ist leer</text>}
+    {basket !== undefined && basketSpot && <g>
+      {!docked && <>
+        <rect x={panelX} y={basketY} width={PANEL_W} height={TOOL_H.basket} rx="24" fill="#faf6ec" stroke="#cbd0b8" strokeWidth="3" />
+        <text x={panelX + PANEL_W / 2} y={basketY + 32} textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Katzenkorb</text>
+        {basket === null && <text x={panelX + PANEL_W / 2} y={basketY + 120} textAnchor="middle" fontSize="15" fill="#52604d">Der Korb ist leer</text>}
+      </>}
+      <path transform={`translate(${basketSpot.x} ${basketSpot.y}) scale(${basketSpot.scale.toFixed(4)})`} d="M-80 -44 h160 l-14 44 h-132 z" fill={`url(#${id}-weave)`} stroke="#7a5430" strokeWidth="2" />
       {waiting !== undefined && (() => {
         const source: Source = { kind: "basket" };
         const offset = dragging(source) ? delta : { x: 0, y: 0 };
-        return <g transform={`translate(${panelX + PANEL_W / 2 + offset.x} ${basketY + 174 + offset.y}) scale(.85)`} className="rotation-cat" role="button" tabIndex={mode === "place" ? 0 : -1}
+        return <g transform={`translate(${basketSpot.x + offset.x} ${basketSpot.y - 30 * basketSpot.scale + offset.y}) scale(${(.85 * basketSpot.scale).toFixed(4)})`} className="rotation-cat" role="button" tabIndex={mode === "place" ? 0 : -1}
           aria-label={`Neue Katze ${waiting} im Katzenkorb`} aria-pressed={isSelected(source)} style={{ cursor: mode === "place" ? "grab" : "default", touchAction: "none" }}
           onPointerDown={event => begin(source, event)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
           onKeyDown={event => keys(event, () => click(source))}>
@@ -269,10 +284,10 @@ export default function EditTreeScene({ tree, mode, gap, basket, showBox, boxVal
     </g>}
 
     {/* Transport box */}
-    {showBox && <g role="button" tabIndex={mode === "delete" ? 0 : -1} aria-label="Transportbox: Katze aus dem Kratzbaum entfernen" onClick={clickBox} onKeyDown={event => keys(event, clickBox)} style={{ cursor: mode === "delete" ? "pointer" : "default" }}>
-      <rect x={panelX} y={boxY} width={PANEL_W} height={TOOL_H.box} rx="24" fill={hover?.kind === "box" ? "#f7ddc4" : "#faf6ec"} stroke={hover?.kind === "box" ? "#c98a55" : "#cbd0b8"} strokeWidth="3" />
-      <text x={panelX + PANEL_W / 2} y={boxY + 32} textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Transportbox</text>
-      <g transform={`translate(${panelX + PANEL_W / 2 - 70} ${boxY + 46})`} pointerEvents="none">
+    {showBox && boxSpot && <g role="button" tabIndex={mode === "delete" ? 0 : -1} aria-label="Transportbox: Katze aus dem Kratzbaum entfernen" onClick={clickBox} onKeyDown={event => keys(event, clickBox)} style={{ cursor: mode === "delete" ? "pointer" : "default" }}>
+      <rect x={boxSpot.x} y={boxSpot.y} width={boxSpot.w} height={boxSpot.h} rx={docked ? 14 : 24} fill={hover?.kind === "box" ? "#f7ddc4" : docked ? "transparent" : "#faf6ec"} stroke={hover?.kind === "box" ? "#c98a55" : docked ? "none" : "#cbd0b8"} strokeWidth="3" />
+      {!docked && <text x={panelX + PANEL_W / 2} y={boxY + 32} textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Transportbox</text>}
+      <g transform={`translate(${boxSpot.gx} ${boxSpot.gy}) scale(${boxSpot.scale.toFixed(4)})`} pointerEvents="none">
         <path d="M40 8 q30 -22 60 0" fill="none" stroke="#44372c" strokeWidth="6" strokeLinecap="round" />
         <rect y="10" width="140" height="84" rx="16" fill="#9fb7c9" stroke="#44372c" strokeWidth="3" />
         <rect x="14" y="24" width="56" height="56" rx="10" fill="#e9f1f6" stroke="#44372c" strokeWidth="2.5" />

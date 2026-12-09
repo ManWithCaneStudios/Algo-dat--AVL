@@ -12,6 +12,7 @@ import LevelScreen from "./LevelScreen";
 import EditTreeScene, { type EditMode } from "./EditTreeScene";
 import LeftRotationChallenge from "./LeftRotationChallenge";
 import TaskCard from "./TaskCard";
+import { BasketPanel, BoxPanel, CardHeading, CardMessage, TreeProgress } from "./ControlCard";
 
 export type EditKind = "insert" | "delete";
 type Round = { tree?: TreeNode; value: number; followPath?: boolean; mark?: "changed" | "unbalanced" };
@@ -260,7 +261,7 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
       say("Letzten Schritt rückgängig gemacht.");
     }}
     devBackHref={info.back} onDevBack={onPrevious} onDevSkip={onNext}
-    task={<TaskCard level={info.level} part={step} progress={{ current: round + 1, total: count }}
+    task={<TaskCard level={info.level} part={step}
       todo={state.mode === "path" ? <>Klicke den Suchpfad für Katze <strong>{value}</strong> von der Wurzel an. Am Ende wartet ihr freier Platz.</>
         : state.mode === "place" ? <>Ziehe Katze <strong>{value}</strong> aus dem Korb auf ihren freien Platz (+).</>
           : state.mode === "delete" ? <>Ziehe Katze <strong>{value}</strong> in die Transportbox.</>
@@ -272,24 +273,29 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
         ...(state.mode === "place" || state.mode === "delete" || state.mode === "fill" ? ["Statt zu ziehen: erst die Katze anklicken, dann das Ziel."] : []),
         ...(showBadges ? [showBalance ? "BF = Höhe rechts − Höhe links, die Werte werden automatisch berechnet." : "Die BF-Anzeige ist in den Einstellungen aus: Rechne selbst."] : []),
         "Tastatur: Katze mit Tab wählen und Enter drücken, danach Platz oder Transportbox ebenso.",
-      ]}>
-      {state.mode === "mark" && <p className="text-[0.9em] font-semibold">Markiert: {state.marked.length ? list(state.marked) : "noch keine Katze"}</p>}
-    </TaskCard>}
+      ]} />}
+    controls={<>
+      <TreeProgress current={round + 1} total={count} />
+      <div>
+        <CardHeading>{header}</CardHeading>
+        <p className="mt-1">{status}</p>
+        {state.mode === "mark" && <p className="mt-1 text-[0.9em] font-semibold">Markiert: {state.marked.length ? list(state.marked) : "noch keine Katze"}</p>}
+      </div>
+      <CardMessage tone={tone === "error" ? "error" : tone === "success" ? "success" : "info"}>
+        <p>{message}</p>
+        {details.length > 0 && <ul className="mt-1 space-y-0.5 text-[0.9em]">{details.map(line => <li key={line}>{line}</li>)}</ul>}
+      </CardMessage>
+    </>}
+    side={kind === "insert" ? <BasketPanel empty={state.mode !== "path" && state.mode !== "place"} /> : <BoxPanel />}
   >
     <div className="challenge-workspace">
-      <div className="text-center"><p className="text-lg font-extrabold">Baum {round + 1} von {count} · {header}</p><p className="mt-1 text-sm">{status}</p></div>
-      {/* Keep clear of the help and code buttons that reach into the wide workspace on large screens. */}
-      <div className="challenge-tree lg:mr-[calc(60*var(--u))]">
-        <EditTreeScene key={history.length} tree={state.tree} mode={state.mode} gap={state.gap} badges={showBadges && showBalance}
+      <div className="challenge-tree">
+        <EditTreeScene key={history.length} docked tree={state.tree} mode={state.mode} gap={state.gap} badges={showBadges && showBalance}
           basket={kind === "insert" ? state.mode === "path" || state.mode === "place" ? value : null : undefined}
           showBox={kind === "delete"} boxValue={state.boxValue}
           pathValues={state.mode === "path" || state.mode === "place" ? state.path : []} markedValues={state.marked}
           highlightValue={kind === "insert" && state.mode !== "path" && state.mode !== "place" ? value : undefined}
           onCatClick={clickCat} onInsert={insert} onDelete={remove} onFillGap={fill} onMessage={text => say(text)} />
-      </div>
-      <div className={`rounded-2xl border px-4 py-3 text-center text-sm ${tone === "error" ? "border-amber-700/30 bg-[#fff0d6]" : tone === "success" ? "border-[#b5c646] bg-[#f1f5d8]" : "border-line bg-cream-light"}`} role="status" aria-atomic="true">
-        <p>{message}</p>
-        {details.length > 0 && <ul className="mt-1 space-y-0.5 text-xs">{details.map(line => <li key={line}>{line}</li>)}</ul>}
       </div>
     </div>
   </LevelScreen>;

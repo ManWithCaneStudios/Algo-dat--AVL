@@ -11,6 +11,7 @@ import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
 import LeftRightRotationChallenge from "./LeftRightRotationChallenge";
 import TaskCard from "./TaskCard";
+import { CardMessage, ShelfPanel, TreeProgress } from "./ControlCard";
 
 function rotationInfo(direction: RotationDirection) {
   return direction === "left"
@@ -100,7 +101,7 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
       setSelected(undefined);
       setMessage("Letzten Schritt rückgängig gemacht. Du kannst erneut ziehen.");
     }}
-    task={<TaskCard level={info.level} part={round} progress={{ current: round + 1, total: 3 }}
+    task={<TaskCard level={info.level} part={round}
       todo={result === "error" ? "Mache den letzten Schritt mit „Rückgängig“ rückgängig und versuche es neu."
         : state.shelf ? <>Ziehe den Ast ab Katze <strong>{state.shelf.value}</strong> von der Ablage an den richtigen freien Platz.</>
           : state.moves === 0 ? <>Ziehe die {info.child} Kindkatze nach {info.drag} oben, bis die Rotation einrastet.</>
@@ -111,13 +112,14 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
         showBalance ? "BF = Höhe rechts − Höhe links, die Werte werden automatisch berechnet." : "Die BF-Anzeige ist in den Einstellungen aus: Rechne selbst.",
         `Tastatur: Kindkatze fokussieren, dann ${info.arrow} oder Enter. Ast: mit Tab einen freien Platz wählen, Enter.`,
       ]} />}
+    controls={<>
+      <TreeProgress current={round + 1} total={3} />
+      <CardMessage tone={result === "error" ? "error" : "info"}>{message}</CardMessage>
+    </>}
+    side={<ShelfPanel empty={!state.shelf} />}
   >
     <div className="challenge-workspace">
-      <div className="text-center"><p className="text-lg font-extrabold">Baum {round + 1} von 3 · Nach {info.drag} drehen</p><p className="mt-1 text-sm">{state.shelf ? "Ast auf der Ablage wieder einsetzen" : direction === "left" ? "Rechtslastigen Kratzbaum ausgleichen" : "Linkslastigen Kratzbaum ausgleichen"}</p></div>
-      <div className="challenge-tree"><RotationScene direction={direction} key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={result === "success"} rotationDisabled={state.moves >= 1} onRotate={rotate} onAttach={attach} onMessage={setMessage} /></div>
-      <div className={`rounded-2xl border px-4 py-3 text-center text-sm ${result === "error" ? "border-amber-700/30 bg-[#fff0d6]" : "border-line bg-cream-light"}`} role="status">
-        <p>{message}</p>
-      </div>
+      <div className="challenge-tree"><RotationScene direction={direction} docked key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={result === "success"} rotationDisabled={state.moves >= 1} onRotate={rotate} onAttach={attach} onMessage={setMessage} /></div>
     </div>
   </LevelScreen>;
 }

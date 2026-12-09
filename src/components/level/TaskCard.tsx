@@ -12,17 +12,13 @@ type TaskCardProps = {
   part: number;
   /** Title of the part; defaults to the name in the level overview */
   title?: string;
-  /** e.g. Baum 2 von 3 */
-  progress?: { current: number; total: number; label?: string };
   /** What to do right now: one or two short sentences */
   todo: React.ReactNode;
   /** The rule to keep in mind */
   rule?: React.ReactNode;
   /** Extra hints, hidden when "Hinweise anzeigen" is off */
   tips?: React.ReactNode[];
-  /** Level specific controls or lists, shown below the current step */
-  children?: React.ReactNode;
-  /** Secondary controls, shown at the end */
+  /** Secondary information, shown after the rule */
   footer?: React.ReactNode;
 };
 
@@ -39,7 +35,7 @@ function StarGoals({ level, part }: { level: number; part: number }) {
   const parts = levelInfo(level).parts.length;
   const chip = "shrink-0 rounded-full px-2 py-0.5 text-[0.78em] font-bold whitespace-nowrap";
   return (
-    <section aria-label="Sterne für dieses Level" className="rounded-xl border-2 border-dashed border-[#d9cfb6] bg-cream-light/60 p-[0.7em]">
+    <section aria-label="Sterne für dieses Level" className="px-[0.2em]">
       <div className="flex items-center justify-between text-[0.75em] font-extrabold tracking-wide text-ink/60 uppercase">
         <span>Sterne</span>
         <span className="flex items-center gap-1 normal-case">Bisher
@@ -71,30 +67,25 @@ function StarGoals({ level, part }: { level: number; part: number }) {
 }
 
 /**
- * Content of the task panel, most important first: which part this is, what to do now (highlighted),
- * the two stars of the level, then the rule to keep in mind and optional hints.
+ * Content of the task panel, following the blueprint: what to do now, the rule to keep in mind
+ * (blush box), a divider and below it the two stars of the level. Progress and controls live in
+ * the control card underneath the panel.
  */
-export default function TaskCard({ level, part, title, progress, todo, rule, tips = [], children, footer }: TaskCardProps) {
+export default function TaskCard({ level, part, title, todo, rule, tips = [], footer }: TaskCardProps) {
   const { hints } = useSettings();
   return (
     <div className="flex min-h-full flex-col gap-[0.7em] text-[max(14px,calc(21*var(--u)))] leading-snug">
-      <div className="flex items-start justify-between gap-2">
-        <p className="font-extrabold leading-tight"><span className="text-forest">{level}.{part + 1}</span> · {title ?? levelInfo(level).parts[part]}</p>
-        {progress && <span className="shrink-0 rounded-full bg-sage-light px-2.5 py-0.5 text-[0.78em] font-bold whitespace-nowrap">{progress.label ?? "Baum"} {progress.current}/{progress.total}</span>}
-      </div>
-      <div className="rounded-xl border-2 border-forest bg-white px-[0.8em] py-[0.6em]" aria-live="polite">
-        <p className="text-[0.72em] font-extrabold tracking-wider text-forest uppercase">Jetzt</p>
-        <div className="font-semibold">{todo}</div>
-      </div>
-      {children}
-      <StarGoals level={level} part={part} />
-      {rule && <div className="rounded-xl bg-blush px-[0.8em] py-[0.6em] text-[0.9em]"><strong>Merke: </strong>{rule}</div>}
+      <p className="text-[0.85em] font-extrabold leading-tight text-forest">{level}.{part + 1} · {title ?? levelInfo(level).parts[part]}</p>
+      <div className="font-semibold" aria-live="polite">{todo}</div>
       {hints && tips.length > 0 && (
         <ul className="space-y-1 text-[0.82em] text-ink/70">
           {tips.map((tip, index) => <li key={index} className="flex gap-1.5"><Lightbulb aria-hidden="true" strokeWidth={2} className="mt-[0.15em] size-[1.1em] shrink-0 text-[#c4901d]" /><span>{tip}</span></li>)}
         </ul>
       )}
+      {rule && <div className="rounded-[max(12px,calc(22*var(--u)))] bg-[#f1e6d8] px-[0.9em] py-[0.7em] text-[0.9em]"><strong>Merke: </strong>{rule}</div>}
       {footer}
+      <hr aria-hidden="true" className="mx-[0.4em] my-[0.2em] h-[3px] shrink-0 rounded-full border-0 bg-[#c9ceb7]" />
+      <StarGoals level={level} part={part} />
     </div>
   );
 }

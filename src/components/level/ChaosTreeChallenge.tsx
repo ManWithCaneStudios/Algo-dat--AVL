@@ -12,6 +12,7 @@ import RotationScene from "./RotationScene";
 import SearchTree from "./SearchTree";
 import FreeroamChallenge from "./FreeroamChallenge";
 import TaskCard from "./TaskCard";
+import { CardHeading, CardMessage, cardPrimary, ShelfPanel } from "./ControlCard";
 
 type Phase = "rotate" | "search" | "swap" | "done";
 type Snapshot = { tree: TreeNode; shelf?: TreeNode; slot?: { parent: number; side: BranchSide }; rotations: number; misplaced?: { parent: number; side: BranchSide; expected: number; expectedSide: BranchSide } };
@@ -166,15 +167,23 @@ export default function ChaosTreeChallenge() {
       rule={inSwap ? "Tauschen verändert keine Äste: Die Balance bleibt erhalten, nur die Reihenfolge wird repariert." : "Gleiche Vorzeichen: eine Rotation. Ein Knick braucht eine Doppelrotation."}
       tips={inSwap ? ["Statt zu ziehen kannst du zwei Katzen auch nacheinander anklicken.", "Für die Challenge zählt jeder Tausch, auch ein zurückgenommener."]
         : ["Bis zu zwei Rotationen sind möglich.", showBalance ? "BF = Höhe rechts − Höhe links, die Werte werden automatisch berechnet." : "Die BF-Anzeige ist in den Einstellungen aus: Rechne selbst."]} />}
+    controls={<>
+      <CardHeading>{phase === "rotate" ? "Der Kratzbaum wackelt" : `Gesuchte Katze: ${target}`}</CardHeading>
+      {phase !== "rotate" && <div className="w-full">
+        <p className="font-bold">Suchpfad</p>
+        <p className="mt-[max(4px,calc(8*var(--u)))] rounded-[max(10px,calc(14*var(--u)))] bg-[#f0e6dc] px-3 py-[max(6px,calc(10*var(--u)))]">{path.length ? path.join(" → ") : "Noch kein Suchpfad"}</p>
+      </div>}
+      <CardMessage tone={error ? "error" : phase === "done" ? "success" : "info"}>{message}</CardMessage>
+      {balancedSearchFailed && <button type="button" onClick={() => { setPath([]); setError(false); setScene(value => value + 1); setPhase("swap"); setMessage("Stelle die Suchbaumordnung durch Tauschen wieder her und klicke dann auf „Suchen“."); }}
+        className={cardPrimary}>Was ist da los?</button>}
+      {phase === "done" && <button type="button" onClick={() => setNextLevel(true)} className={cardPrimary}>Weiter zu Level 12</button>}
+    </>}
+    side={phase === "rotate" ? <ShelfPanel empty={!state.shelf} /> : undefined}
   >
     <div className="challenge-workspace">
-      <div className="text-center" aria-live="polite">
-        <p className="text-lg font-extrabold">{phase === "rotate" ? "Der Kratzbaum wackelt" : `Finde Katze ${target}`}</p>
-        <p className="mt-1 text-sm">{phase === "rotate" ? (state.shelf ? "Ast auf der Ablage wieder einsetzen" : "Balance prüfen und ausgleichen") : `Markierter Weg: ${path.length ? path.join(" → ") : "noch nicht gestartet"}`}</p>
-      </div>
       <div className="challenge-tree">
         {phase === "rotate"
-          ? <RotationScene direction="both" key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={false} rotationDisabled={state.rotations >= 2} onRotate={rotate} onAttach={attach} onMessage={setMessage} />
+          ? <RotationScene direction="both" docked key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={false} rotationDisabled={state.rotations >= 2} onRotate={rotate} onAttach={attach} onMessage={setMessage} />
           : <SearchTree key={scene} tree={tree} pathValues={path} nodeBadges={showBalance ? badges : undefined}
             selectedValues={selected !== undefined ? [selected] : path.length ? [path[path.length - 1]] : []}
             interactionDisabled={!canSwap}
@@ -185,12 +194,6 @@ export default function ChaosTreeChallenge() {
               else if (selected !== undefined) swap(selected, value);
               else { setSelected(value); setMessage(`Katze ${value} ausgewählt. Wähle ihre Tauschpartnerin oder ziehe sie auf eine andere Katze.`); }
             }} />}
-      </div>
-      <div className={`rounded-2xl border px-4 py-3 text-center text-sm ${error ? "border-amber-700/30 bg-[#fff0d6]" : phase === "done" ? "border-[#b5c646] bg-[#f1f5d8]" : "border-line bg-cream-light"}`} role="status" aria-atomic="true">
-        <p>{message}</p>
-        {balancedSearchFailed && <button type="button" onClick={() => { setPath([]); setError(false); setScene(value => value + 1); setPhase("swap"); setMessage("Stelle die Suchbaumordnung durch Tauschen wieder her und klicke dann auf „Suchen“."); }}
-          className="mt-2 rounded-xl bg-forest px-4 py-2 font-bold text-cream-light hover:bg-forest-dark">Was ist da los?</button>}
-        {phase === "done" && <button type="button" onClick={() => setNextLevel(true)} className="mt-2 rounded-xl bg-forest px-4 py-2 font-bold text-cream-light hover:bg-forest-dark">Weiter zu Level 12</button>}
       </div>
     </div>
   </LevelScreen>;

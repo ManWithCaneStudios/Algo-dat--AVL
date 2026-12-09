@@ -7,6 +7,7 @@ import { rotateUp, type FreeRotation, type FreeroamState } from "@/lib/freeroam"
 import { nodeFacts } from "@/lib/tutorial-exercises";
 import { useSettings } from "@/lib/settings";
 import catFront from "../../../public/assets/cat-front.png";
+import { dockArea, useSceneDock, type DockArea } from "./sceneDock";
 
 type Point = { x: number; y: number };
 type Spot = Point & { node: TreeNode; depth: number };
@@ -43,6 +44,27 @@ function edgesOf(tree: TreeNode | undefined): [number, number][] {
   if (!tree) return [];
   return [...(tree.left ? [[tree.value, tree.left.value] as [number, number], ...edgesOf(tree.left)] : []), ...(tree.right ? [[tree.value, tree.right.value] as [number, number], ...edgesOf(tree.right)] : [])];
 }
+const TOOLS = ["basket", "box", "shelf"];
+type ShelfCard = { index: number; item: TreeNode; layout: ReturnType<typeof treeLayout>; scale: number; x: number; y: number; w: number; height: number; pad: number };
+
+/** Äste auf der Ablage in der Seitenleiste: untereinander, bei Platzmangel gemeinsam verkleinert. */
+function dockedShelf(inventory: TreeNode[], area: DockArea | undefined): ShelfCard[] {
+  if (!area) return [];
+  const w = area.w - 16;
+  const cards = inventory.map((item, index) => {
+    const layout = treeLayout(item, false);
+    const scale = Math.min(.5, (w - 14) / layout.width);
+    return { index, item, layout, scale, height: (layout.depth * LEVEL_H + 144) * scale + 16 };
+  });
+  const total = cards.reduce((sum, card) => sum + card.height, 0) + 8 * Math.max(0, cards.length - 1);
+  const fit = Math.min(1, (area.h - 16) / Math.max(1, total));
+  let y = area.y + 8;
+  return cards.map(card => {
+    const placed = { ...card, scale: card.scale * fit, height: card.height * fit, pad: 8 * fit, x: area.x + 8, y, w };
+    y += placed.height + 8 * fit;
+    return placed;
+  });
+}
 const leaves = (tree: TreeNode | undefined): number[] => !tree ? [] : !tree.left && !tree.right ? [tree.value] : [...leaves(tree.left), ...leaves(tree.right)];
 
 function Rope({ p, q, fill, opacity = 1 }: { p: Point; q: Point; fill: string; opacity?: number }) {
@@ -67,8 +89,10 @@ function CatGlyph({ value, bf, glow, onPath, filter }: { value: number; bf?: num
   </>;
 }
 
-export default function FreeroamScene({ state, pathValues = [], foundValue, locked, onInsert, onAttach, onDelete, onSwap, onRotate, onMessage }: {
+export default function FreeroamScene({ state, pathValues = [], foundValue, locked, docked = false, onInsert, onAttach, onDelete, onSwap, onRotate, onMessage }: {
   state: FreeroamState; pathValues?: number[]; foundValue?: number; locked: boolean;
+  /** Korb, Transportbox und Ablage liegen in der Seitenleiste (`[data-dock]`) statt rechts in der Szene. */
+  docked?: boolean;
   onInsert: (parent?: number, side?: BranchSide) => void; onAttach: (index: number, parent?: number, side?: BranchSide) => void;
   onDelete: (value: number) => void; onSwap: (first: number, second: number) => void; onRotate: (value: number) => void; onMessage: (message: string) => void;
 }) {
@@ -96,24 +120,33 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
     observer.observe(host);
     return () => observer.disconnect();
   }, []);
+  const dock = useSceneDock(svgRef, TOOLS, docked);
 
   const tree = state.tree;
   // The scene size depends only on the current tree, the shelf and the workspace, so it never rescales in the middle of a drag.
   const probe = treeLayout(tree, true);
   const treeWidth = probe.width;
   const baseY = Math.max(...[...probe.cats.values(), ...probe.slots].map(p => p.y), TOP) + 70;
-  // Shelf (inventory) cards stacked below basket and transport box.
-  const items = state.inventory.reduce<{ index: number; item: TreeNode; layout: ReturnType<typeof treeLayout>; scale: number; y: number; height: number }[]>((cards, item, index) => {
+  // Without the side panel: shelf (inventory) cards stacked below basket and transport box.
+  const stacked = docked ? [] : state.inventory.reduce<Omit<ShelfCard, "x" | "w" | "pad">[]>((cards, item, index) => {
     const layout = treeLayout(item, false);
     const scale = Math.min(.5, (PANEL_W - 30) / layout.width);
     const previous = cards.at(-1);
     return [...cards, { index, item, layout, scale, y: previous ? previous.y + previous.height + 12 : 470, height: (layout.depth * LEVEL_H + 144) * scale + 16 }];
   }, []);
-  const shelfY = items.length ? items.at(-1)!.y + items.at(-1)!.height + 12 : 470;
-  const viewHeight = Math.max(baseY + 40, shelfY + 20, 700);
-  const viewWidth = Math.max(EDGE + Math.max(treeWidth, MIN_TREE_W) + PANEL_GAP + PANEL_W + 10, Math.round(viewHeight * aspect));
+  const shelfY = stacked.length ? stacked.at(-1)!.y + stacked.at(-1)!.height + 12 : 470;
+  const viewHeight = docked ? Math.max(baseY + 40, 700) : Math.max(baseY + 40, shelfY + 20, 700);
+  // Docked, the tools live in the side panel and the tree gets the whole scene.
+  const viewWidth = Math.max(docked ? 2 * EDGE + Math.max(treeWidth, MIN_TREE_W) : EDGE + Math.max(treeWidth, MIN_TREE_W) + PANEL_GAP + PANEL_W + 10, Math.round(viewHeight * aspect));
   const panelX = viewWidth - PANEL_W - 10;
-  const regionWidth = panelX - PANEL_GAP - EDGE;
+  const regionWidth = docked ? viewWidth - 2 * EDGE : panelX - PANEL_GAP - EDGE;
+  const basketArea = dockArea(dock, "basket", viewWidth, viewHeight), boxArea = dockArea(dock, "box", viewWidth, viewHeight);
+  const basketSpot = !docked ? { x: panelX + PANEL_W / 2, y: 224, scale: 1 }
+    : basketArea && (scale => ({ x: basketArea.cx, y: basketArea.cy + 70 * scale, scale }))(Math.min(1, (basketArea.h - 8) / 150, (basketArea.w - 8) / 175));
+  const boxSpot = !docked ? { x: panelX, y: 250, w: PANEL_W, h: 160, gx: panelX + PANEL_W / 2 - 70, gy: 296, scale: 1 }
+    : boxArea && (scale => ({ x: boxArea.x, y: boxArea.y, w: boxArea.w, h: boxArea.h, gx: boxArea.cx - 70 * scale, gy: boxArea.cy - 44 * scale, scale }))(Math.min(1, (boxArea.w - 16) / 150, (boxArea.h - 12) / 104));
+  const items: ShelfCard[] = docked ? dockedShelf(state.inventory, dockArea(dock, "shelf", viewWidth, viewHeight))
+    : stacked.map(card => ({ ...card, x: panelX + 10, w: PANEL_W - 20, pad: 8 }));
   const originX = EDGE + (regionWidth - treeWidth) / 2;
   const groundWidth = Math.max(treeWidth, MIN_TREE_W) + 60;
   const main = treeLayout(tree, true, originX);
@@ -124,7 +157,8 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
   function hoverTarget(d: Drag): Target | undefined {
     if (d.keyboard || !d.moved) return;
     const p = d.pos;
-    if (d.source.kind !== "basket" && p.x > panelX && p.x < panelX + PANEL_W && p.y > 250 && p.y < 410) return { kind: "box" };
+    // Docked, the card title above the box counts as well.
+    if (d.source.kind !== "basket" && boxSpot && p.x > boxSpot.x && p.x < boxSpot.x + boxSpot.w && p.y > boxSpot.y - (docked ? 50 : 0) && p.y < boxSpot.y + boxSpot.h) return { kind: "box" };
     if (d.source.kind === "cat") {
       const own = d.source.value;
       const parent = tree ? parentOf(tree, own)?.value : undefined;
@@ -326,51 +360,55 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
     </g>
 
     {/* Basket */}
-    <g>
-      <rect x={panelX} y="20" width={PANEL_W} height="215" rx="24" fill="#faf6ec" stroke="#cbd0b8" strokeWidth="3" />
-      <text x={panelX + PANEL_W / 2} y="52" textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Katzenkorb</text>
-      <path d={`M${panelX + PANEL_W / 2 - 80} 180 h160 l-14 44 h-132 z`} fill={`url(#${id}-weave)`} stroke="#7a5430" strokeWidth="2" />
+    {basketSpot && <g>
+      {!docked && <>
+        <rect x={panelX} y="20" width={PANEL_W} height="215" rx="24" fill="#faf6ec" stroke="#cbd0b8" strokeWidth="3" />
+        <text x={panelX + PANEL_W / 2} y="52" textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Katzenkorb</text>
+      </>}
+      <path transform={`translate(${basketSpot.x} ${basketSpot.y}) scale(${basketSpot.scale.toFixed(4)})`} d="M-80 -44 h160 l-14 44 h-132 z" fill={`url(#${id}-weave)`} stroke="#7a5430" strokeWidth="2" />
       {(() => {
         const source: Source = { kind: "basket" };
         const offset = dragging(source) && drag!.moved ? delta : { x: 0, y: 0 };
-        return <g transform={`translate(${panelX + PANEL_W / 2 + offset.x} ${194 + offset.y}) scale(.85)`} className="rotation-cat" role="button" tabIndex={interactive ? 0 : -1}
+        return <g transform={`translate(${basketSpot.x + offset.x} ${basketSpot.y - 30 * basketSpot.scale + offset.y}) scale(${(.85 * basketSpot.scale).toFixed(4)})`} className="rotation-cat" role="button" tabIndex={interactive ? 0 : -1}
           aria-label={`Neue Katze ${state.basket} im Katzenkorb`} aria-pressed={isSelected(source)} style={{ cursor: interactive ? "grab" : "default", touchAction: "none" }}
           onPointerDown={event => begin(source, event)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
           onKeyDown={event => keys(event, () => click(source))}>
           <CatGlyph value={state.basket} glow={isSelected(source) || dragging(source)} filter={glow} />
         </g>;
       })()}
-    </g>
+    </g>}
 
     {/* Transport box */}
-    <g role="button" tabIndex={interactive ? 0 : -1} aria-label="Transportbox: Katze aus dem Baum entfernen" onClick={clickBox} onKeyDown={event => keys(event, clickBox)} style={{ cursor: interactive ? "pointer" : "default" }}>
-      <rect x={panelX} y="250" width={PANEL_W} height="160" rx="24" fill={hover?.kind === "box" ? "#f7ddc4" : "#faf6ec"} stroke={hover?.kind === "box" ? "#c98a55" : "#cbd0b8"} strokeWidth="3" />
-      <text x={panelX + PANEL_W / 2} y="282" textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Transportbox</text>
-      <g transform={`translate(${panelX + PANEL_W / 2 - 70} 296)`} pointerEvents="none">
+    {boxSpot && <g role="button" tabIndex={interactive ? 0 : -1} aria-label="Transportbox: Katze aus dem Baum entfernen" onClick={clickBox} onKeyDown={event => keys(event, clickBox)} style={{ cursor: interactive ? "pointer" : "default" }}>
+      <rect x={boxSpot.x} y={boxSpot.y} width={boxSpot.w} height={boxSpot.h} rx={docked ? 14 : 24} fill={hover?.kind === "box" ? "#f7ddc4" : docked ? "transparent" : "#faf6ec"} stroke={hover?.kind === "box" ? "#c98a55" : docked ? "none" : "#cbd0b8"} strokeWidth="3" />
+      {!docked && <text x={panelX + PANEL_W / 2} y="282" textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Transportbox</text>}
+      <g transform={`translate(${boxSpot.gx} ${boxSpot.gy}) scale(${boxSpot.scale.toFixed(4)})`} pointerEvents="none">
         <path d="M40 8 q30 -22 60 0" fill="none" stroke="#44372c" strokeWidth="6" strokeLinecap="round" />
         <rect y="10" width="140" height="84" rx="16" fill="#9fb7c9" stroke="#44372c" strokeWidth="3" />
         <rect x="14" y="24" width="56" height="56" rx="10" fill="#e9f1f6" stroke="#44372c" strokeWidth="2.5" />
         {[26, 38, 50, 62].map(x => <line key={x} x1={x} y1="26" x2={x} y2="78" stroke="#44372c" strokeWidth="2" />)}
         <circle cx="108" cy="52" r="7" fill="#44372c" />
       </g>
-    </g>
+    </g>}
 
     {/* Shelf / inventory */}
     <g>
-      <rect x={panelX} y="428" width={PANEL_W} height={Math.max(120, shelfY - 428 + 4)} rx="24" fill="#faf6ec" stroke="#cbd0b8" strokeWidth="3" strokeDasharray="8 5" />
-      <text x={panelX + PANEL_W / 2} y="458" textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Ablage</text>
-      {!items.length && <text x={panelX + PANEL_W / 2} y="500" textAnchor="middle" fontSize="15" fill="#52604d">Übrige Äste landen hier</text>}
+      {!docked && <>
+        <rect x={panelX} y="428" width={PANEL_W} height={Math.max(120, shelfY - 428 + 4)} rx="24" fill="#faf6ec" stroke="#cbd0b8" strokeWidth="3" strokeDasharray="8 5" />
+        <text x={panelX + PANEL_W / 2} y="458" textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Ablage</text>
+        {!items.length && <text x={panelX + PANEL_W / 2} y="500" textAnchor="middle" fontSize="15" fill="#52604d">Übrige Äste landen hier</text>}
+      </>}
       {items.map(card => {
         const source: Source = { kind: "item", index: card.index };
         const offset = dragging(source) && drag!.moved ? delta : { x: 0, y: 0 };
-        const left = panelX + 15 + (PANEL_W - 30 - card.layout.width * card.scale) / 2;
+        const left = card.x + 5 + (card.w - 10 - card.layout.width * card.scale) / 2;
         return <g key={`${card.item.value}-${card.index}`} transform={`translate(${offset.x} ${offset.y})`} role="button" tabIndex={interactive ? 0 : -1}
           aria-label={`Ast ab Katze ${card.item.value} auf der Ablage`} aria-pressed={isSelected(source)} className="rotation-cat"
           style={{ cursor: interactive ? "grab" : "default", touchAction: "none" }}
           onPointerDown={event => begin(source, event)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
           onKeyDown={event => keys(event, () => click(source))}>
-          <rect x={panelX + 10} y={card.y} width={PANEL_W - 20} height={card.height} rx="14" fill={isSelected(source) ? "#f1f5d8" : "#fff"} stroke={isSelected(source) ? "#b5c646" : "#e4dbc5"} strokeWidth="2" />
-          <g transform={`translate(${left} ${card.y + 8 - 24 * card.scale}) scale(${card.scale})`}>
+          <rect x={card.x} y={card.y} width={card.w} height={card.height} rx="14" fill={isSelected(source) ? "#f1f5d8" : "#fff"} stroke={isSelected(source) ? "#b5c646" : "#e4dbc5"} strokeWidth="2" />
+          <g transform={`translate(${left} ${card.y + card.pad - 24 * card.scale}) scale(${card.scale})`}>
             <g stroke="#44372c" strokeWidth="2">{edgesOf(card.item).map(([a, b]) => <Rope key={`${a}:${b}`} p={card.layout.cats.get(a)!} q={card.layout.cats.get(b)!} fill={rope} />)}</g>
             {[...card.layout.cats.values()].map(spot => <g key={spot.node.value} transform={`translate(${spot.x} ${spot.y})`}><CatGlyph value={spot.node.value} glow={spot.node.value === card.item.value && (isSelected(source) || dragging(source))} filter={glow} /></g>)}
           </g>

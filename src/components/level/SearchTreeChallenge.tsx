@@ -6,6 +6,7 @@ import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
 import FindErrorChallenge from "./FindErrorChallenge";
 import TaskCard from "./TaskCard";
+import { CardHeading, cardButton, TreeProgress } from "./ControlCard";
 import { explainTree, isSearchTree } from "@/lib/search-tree";
 import { noteMistake } from "@/lib/progress";
 
@@ -44,25 +45,27 @@ export default function SearchTreeChallenge() {
       onDevSkip={() => setNextTask(true)}
       onUndo={undo} undoDisabled={answers.length === 0 || phase === "complete"}
       onConfirm={confirm} confirmDisabled={!finished || phase !== "answering"}
-      task={<TaskCard level={1} part={0} title="Suchbäume erkennen" progress={{ current: Math.min(answers.length + 1, exampleTrees.length), total: exampleTrees.length }}
-        todo={phase === "complete" ? "Alle fünf richtig! Weiter zu 1.2." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine fünf Antworten mit „Bestätigen“." : "Ist dieser Kratzbaum ein Suchbaum? Wähle die Antwort unter dem Baum."}
+      task={<TaskCard level={1} part={0} title="Suchbäume erkennen"
+        todo={phase === "complete" ? "Alle fünf richtig! Weiter zu 1.2." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine fünf Antworten mit „Bestätigen“." : "Ist dieser Kratzbaum ein Suchbaum? Triff deine Entscheidung unten in der Karte."}
         rule="Links nur kleinere, rechts nur größere Zahlen, und zwar im ganzen Teilbaum."
         tips={["Mit „Rückgängig“ änderst du die letzte Antwort."]} />}
+      controls={<>
+        <TreeProgress current={Math.min(answers.length + 1, exampleTrees.length)} total={exampleTrees.length} />
+        {phase === "answering" && !finished && <>
+          <CardHeading>Deine Entscheidung</CardHeading>
+          <div className="grid w-full grid-cols-2 gap-[max(8px,calc(10*var(--u)))]">
+            <button type="button" className={cardButton} onClick={() => setAnswers([...answers, true])}>Suchbaum</button>
+            <button type="button" className={cardButton} onClick={() => setAnswers([...answers, false])}>Kein Suchbaum</button>
+          </div>
+        </>}
+        {phase === "answering" && finished && <p role="status">Alle fünf Antworten sind ausgewählt. Prüfe sie mit „Bestätigen“.<span className="mt-1 block text-[0.85em] text-ink/70">Mit „Rückgängig“ kannst du sie noch ändern.</span></p>}
+        {phase === "review" && <p role="status">{correct} von 5 richtig. Die Erklärungen stehen beim Baum.</p>}
+        {phase === "complete" && <p role="status">Alle fünf richtig!</p>}
+      </>}
     >
       <div className="challenge-workspace">
         {phase === "answering" ? <>
-          <div className="text-center" aria-live="polite">
-            <p className="text-lg font-extrabold">{finished ? "Alle fünf Antworten sind ausgewählt" : `Baum ${current + 1} von 5`}</p>
-            <div className="mt-2 flex justify-center gap-2" aria-label={`${answers.length} von 5 beantwortet`}>
-              {exampleTrees.map((_, i) => <span key={i} className={`h-2 w-8 rounded-full ${i < answers.length ? "bg-forest" : "bg-sage-light"}`} />)}
-            </div>
-          </div>
           <div className="challenge-tree" key={current}><SearchTree tree={exampleTrees[current]} /></div>
-          {finished ? <p className="rounded-2xl bg-cream-light px-5 py-3 text-center font-semibold" role="status">Bereit? Prüfe deine Antworten mit „Bestätigen“.<br /><span className="text-sm font-normal">Mit „Rückgängig“ kannst du sie noch ändern.</span></p> :
-            <div className="flex flex-wrap justify-center gap-3">
-              <button type="button" className={choiceClass} onClick={() => setAnswers([...answers, true])}>Suchbaum</button>
-              <button type="button" className={choiceClass} onClick={() => setAnswers([...answers, false])}>Kein Suchbaum</button>
-            </div>}
         </> : phase === "review" ? <div className="challenge-result" role="status">
           <h2 className="text-2xl font-extrabold">{correct} von 5 richtig</h2>
           <p>Schau dir die Regeln noch einmal an:</p>
