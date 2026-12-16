@@ -1,13 +1,11 @@
 "use client";
-import { saveSubmission } from "@/lib/reviews";
 
 import { codeRotation, codeAttach } from "@/lib/pseudocode";
 
 import { useId, useState } from "react";
 import { explainTree, findImbalance, isSearchTree, type TreeNode } from "@/lib/search-tree";
 import { type LeftRotation, type BranchSide, type RotationDirection } from "@/lib/rotation";
-import { completeLevel } from "@/lib/progress";
-import { useSettings } from "@/lib/settings";
+import { checkPart, completeLevel } from "@/lib/progress";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
@@ -62,7 +60,6 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<number>();
   const [result, setResult] = useState<"editing" | "error" | "success">("editing");
-  const { showBalance } = useSettings();
   const [message, setMessage] = useState(`Ziehe die ${info.child} Kindkatze ${initialTree[direction === "left" ? "right" : "left"]!.value} nach ${info.drag} oben. Katze ${initialTree.value} ist ihr Drehpunkt.`);
   function rotate(plan: LeftRotation) {
     if (state.moves >= 1 || state.shelf || result === "success") return;
@@ -88,7 +85,8 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
     for(const p of state.placements??[])if(p.actual!==p.expected||p.side!==info.attachSide)issues.push(`Der Ast wurde an Katze ${p.actual} eingesetzt. Er gehört ${info.attachName} an den früheren Drehpunkt ${p.expected}.`);
     if(!isSearchTree(state.tree))issues.push(explainTree(state.tree)!);
     const imbalance=findImbalance(state.tree);if(imbalance)issues.push(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${imbalance.rightHeight-imbalance.leftHeight}.`);
-    saveSubmission(info.level,`rotation-${round}`,issues.length?[{tree:state.tree,title:`Baum ${round+1}`,why:issues.join(" "),shelf:state.shelf,showBalance:true}]:[]);onNext();
+    if(checkPart(info.level,`rotation-${round}`,issues.length?[{tree:state.tree,title:`Baum ${round+1}`,why:issues.join(" "),shelf:state.shelf,showBalance:true}]:[]))onNext();
+    else{setResult("error");setMessage(issues.join(" "));}
   }
   return <LevelScreen pseudocodeEnabled level={info.level} title={info.title} tutorialAudioId={`${info.level}.${round + 1}` as import("@/lib/tutorial-audio").TutorialAudioId} tutorialSteps={steps} showTutorialInitially={round === 0} wideWorkspace
     devBackHref={info.back} onDevBack={round > 0 ? onPrevious : undefined} onDevSkip={onNext} onConfirm={confirm} confirmDisabled={busy}
@@ -99,16 +97,11 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
       setMessage("Letzten Schritt rückgängig gemacht. Du kannst erneut ziehen.");
     }}
     task={<TaskCard level={info.level} part={round}
-      todo={result === "error" ? "Mache den letzten Schritt mit „Rückgängig“ rückgängig und versuche es neu."
+      todo={result === "error" && history.length ? "Mache den letzten Schritt mit „Rückgängig“ rückgängig und versuche es neu."
         : state.shelf ? <>Ziehe den Ast ab Katze <strong>{state.shelf.value}</strong> von der Ablage an den richtigen freien Platz.</>
           : state.moves === 0 ? <>Ziehe die {info.child} Kindkatze nach {info.drag} oben, bis die Rotation einrastet.</>
             : "Prüfe die Balancefaktoren und klicke auf „Bestätigen“."}
-      rule={<>{direction === "left" ? "Rechtes" : "Linkes"} Kind nach {info.drag} oben ziehen. Der Elternknoten ist der Drehpunkt und rückt nach {info.drag} unten.</>}
-      tips={[
-        "Eine Rotation pro Baum. Ziehe weit genug und lass dann los.",
-        showBalance ? "BF = Höhe rechts − Höhe links, die Werte werden automatisch berechnet." : "Die BF-Anzeige ist in den Einstellungen aus: Rechne selbst.",
-        `Tastatur: Kindkatze fokussieren, dann ${info.arrow} oder Enter. Ast: mit Tab einen freien Platz wählen, Enter.`,
-      ]} />}
+      rule={<>{direction === "left" ? "Rechtes" : "Linkes"} Kind nach {info.drag} oben ziehen. Der Elternknoten ist der Drehpunkt und rückt nach {info.drag} unten.</>} />}
     controls={<>
       <TreeProgress current={round + 1} total={3} />
       <CardMessage tone={result === "error" ? "error" : "info"}>{message}</CardMessage>

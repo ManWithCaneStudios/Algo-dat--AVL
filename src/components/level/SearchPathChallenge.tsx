@@ -1,5 +1,4 @@
 "use client";
-import { saveSubmission } from "@/lib/reviews";
 
 import { manualVisitLines } from "@/lib/pseudocode-steps";
 import { findNode } from "@/lib/tree-edit";
@@ -8,7 +7,7 @@ import { recordCode } from "@/lib/pseudocode";
 import { useState } from "react";
 import Link from "next/link";
 import { getSearchPath } from "@/lib/search-tree";
-import { completeLevel } from "@/lib/progress";
+import { checkPart, completeLevel } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
@@ -46,7 +45,10 @@ export default function SearchPathChallenge() {
 
   function confirm() {
     if (!path.length || complete) return;
-    saveSubmission(1, `path-${round}`, found ? [] : [{tree,title:`Suchpfad · Baum ${round+1}`,why:`Die Suche nach ${target} beginnt an der Wurzel; kleinere Zahlen führen nach links, größere nach rechts. Bei Gleichheit endet sie.`,choice:path.join(" → "),correct:expectedPath.join(" → "),values:path.filter((v,i)=>v!==expectedPath[i]),selected:path}]);
+    if (!checkPart(1, `path-${round}`, found ? [] : [{tree,title:`Suchpfad · Baum ${round+1}`,why:`Die Suche nach ${target} beginnt an der Wurzel; kleinere Zahlen führen nach links, größere nach rechts. Bei Gleichheit endet sie.`,choice:path.join(" → "),correct:expectedPath.join(" → "),values:path.filter((v,i)=>v!==expectedPath[i]),selected:path}])) {
+      setError("Der Weg stimmt noch nicht. Nimm mit „Rückgängig“ Schritte zurück und prüfe erneut.");
+      return;
+    }
     if (round === pathChallenges.length - 1) { if (completeLevel(1)) setComplete(true); }
     else { setRound(previous=>previous+1);setPath([]);setError(""); }
   }
@@ -61,8 +63,7 @@ export default function SearchPathChallenge() {
       hideConfirm
       task={<TaskCard level={1} part={2} title="Suchpfad verfolgen"
         todo={complete ? "Level 1 geschafft! Weiter zu Level 2." : <>Suche Katze <strong>{target}</strong>: Klicke den Weg von der Wurzel bis zu ihr an, dann „{checkLabel}“.</>}
-        rule="kleiner → links · größer → rechts · gleich → gefunden"
-        tips={["„Rückgängig“ nimmt den letzten Schritt zurück."]} />}
+        rule="kleiner → links · größer → rechts · gleich → gefunden" />}
       controls={<>
         <TreeProgress current={complete ? pathChallenges.length : round + 1} total={pathChallenges.length} />
         {complete ? <p role="status">Alle Suchpfade gefunden!</p> : <>

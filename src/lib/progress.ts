@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { createStore } from "./store";
-import { clearReviews, getReviews } from "./reviews";
+import { clearReviews, getReviews, saveSubmission } from "./reviews";
 import type { ReviewCase } from "@/components/level/ErrorReview";
 import { LEVEL_COUNT } from "./levels";
 import { resetCode, recordCode } from "./pseudocode";
@@ -21,8 +21,10 @@ export function useProgress(): Progress {
 }
 
 // ── The current attempt (in memory only: a new attempt starts clean) ──
-export type LevelResult = { level: number; earned: 1 | 2; passed: boolean; errors?: ReviewCase[]; failed?: boolean };
+/** `part`: only one part (a tree, a phase) was wrong; the player corrects it and the level goes on. */
+export type LevelResult = { level: number; earned: 1 | 2; passed: boolean; errors?: ReviewCase[]; failed?: boolean; part?: boolean; id?: number };
 let attempt: Attempt = EMPTY_ATTEMPT;
+let results = 0;
 let active = false;
 let toast: LevelResult | undefined;
 export function dismissLevelResult() { toast = undefined; emit(); }
@@ -67,6 +69,22 @@ export function noteUndo(level: number) { recordCode(level, "Rückgängig", ["Zu
 export function noteSwap(level: number) { change(level, current => ({ swaps: current.swaps + 1 })); }
 export function noteTool(level: number, tool: Tool) {
   change(level, current => current.tools.includes(tool) ? {} : { tools: [...current.tools, tool] });
+}
+
+/**
+ * Checks a finished part (a tree, a phase) right away. A wrong part counts as a mistake and opens its error
+ * screen at once; afterwards the player corrects it in place. A right part closes a review still left open.
+ */
+export function checkPart(level: number, key: string, cases: ReviewCase[]): boolean {
+  const errors = saveSubmission(level, key, cases);
+  if (!errors.length) {
+    if (toast?.part) { toast = undefined; emit(); }
+    return true;
+  }
+  noteMistake(level);
+  toast = { level, earned: 1, passed: false, failed: true, part: true, errors, id: ++results };
+  emit();
+  return false;
 }
 
 export function completeLevel(level: number) {

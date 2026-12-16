@@ -444,3 +444,53 @@ body {
 @media (max-width:480px) { .result-win .result-mentor { width:108px; bottom:40px; } .result-win .result-message { padding-right:90px; } .result-win .result-paper > .mt-5 { padding-right:50px; } }
 
 .result-win .result-paper > .result-single-action, .result-loss .result-paper > .result-single-action { padding-right:0; justify-content:center; }
+
+/* Deko am Kratzbaum (Höhle, Spielzeug, Ranke) blendet weich aus, solange der Baum ihren Platz braucht. */
+.tree-decoration { transition: opacity 250ms ease; }
+@media (prefers-reduced-motion: reduce) { .tree-decoration { transition: none; } }
+
+/* Ergebnis-Karte: Schild schwingt ein, Sterne fallen nacheinander herein, verdiente füllen sich mit Gold
+   und sprühen kleine Sterne, danach hüpft die Mentorkatze. */
+.result-card { animation: result-pop 480ms cubic-bezier(.25, 1.4, .5, 1) both; }
+@keyframes result-pop { from { opacity: 0; transform: translateY(24px) scale(.92); } }
+.result-sign h2 { transform-origin: 50% -50px; animation: result-sign 950ms ease-out 180ms both; }
+@keyframes result-sign {
+  0% { opacity: 0; transform: translateY(-36px) rotate(-7deg); }
+  35% { opacity: 1; transform: translateY(0) rotate(5deg); }
+  60% { transform: rotate(-3deg); }
+  82% { transform: rotate(1.2deg); }
+  100% { transform: none; }
+}
+.result-plant { transform-origin: 30% 8%; animation: result-sway 3.8s ease-in-out infinite alternate; }
+@keyframes result-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+.result-stars { gap: 10px; margin-bottom: -50px; }
+.result-star { position: relative; display: inline-block; animation: result-star-in 620ms cubic-bezier(.3, 1.5, .5, 1) calc(550ms + var(--i) * 400ms) both; }
+@keyframes result-star-in {
+  0% { opacity: 0; transform: translateY(-46px) scale(.2) rotate(-40deg); }
+  65% { opacity: 1; transform: translateY(0) scale(1.14) rotate(6deg); }
+  100% { transform: none; }
+}
+.result-star-gold { transform-box: fill-box; transform-origin: center; animation: result-star-fill 460ms cubic-bezier(.3, 1.6, .5, 1) calc(950ms + var(--i) * 400ms) both; }
+@keyframes result-star-fill { from { transform: scale(0); } }
+.result-star-earned > svg:first-child { animation: result-star-glow 2.6s ease-in-out calc(1.5s + var(--i) * 400ms) infinite; }
+@keyframes result-star-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(244, 196, 80, 0)); }
+  50% { filter: drop-shadow(0 0 9px rgba(244, 196, 80, .9)); }
+}
+.result-spark { position: absolute; left: calc(50% - 9px); top: calc(50% - 9px); opacity: 0; pointer-events: none; animation: result-spark 850ms ease-out calc(1s + var(--i) * 400ms) both; }
+@keyframes result-spark {
+  0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(.3); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-80px) scale(1) rotate(120deg); }
+}
+.result-win .result-mentor { transform-origin: 50% 100%; animation: result-hop 720ms ease-out var(--hop, 1s) both; }
+@keyframes result-hop {
+  0%, 100% { transform: none; }
+  30% { transform: translateY(-24px) scaleY(1.04); }
+  55% { transform: translateY(0) scale(1.06, .94); }
+  75% { transform: translateY(-7px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .result-card, .result-sign h2, .result-plant, .result-star, .result-star-gold, .result-star-earned > svg:first-child, .result-win .result-mentor { animation: none; }
+  .result-spark { display: none; }
+}

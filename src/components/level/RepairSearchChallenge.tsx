@@ -125,8 +125,7 @@ export default function RepairSearchChallenge() {
           : !hasSearched ? <>Klicke auf „Suchen“ und beobachte den Weg zu Katze <strong>{target}</strong>.</>
             : status === "idle" ? "Prüfe deinen Tausch mit „Suchen“."
               : "Finde die Katzen, die falsch sitzen, und tausche sie: Ziehe eine Katze auf die andere."}
-      rule="Die Suche geht bei kleineren Zahlen nach links, bei größeren nach rechts. Sitzt eine Katze falsch, verläuft sie sich."
-      tips={["Statt zu ziehen kannst du zwei Katzen auch nacheinander anklicken.", "Für die Challenge zählt jeder Tausch, auch ein zurückgenommener."]} />}
+      rule="Die Suche geht bei kleineren Zahlen nach links, bei größeren nach rechts. Sitzt eine Katze falsch, verläuft sie sich." />}
     controls={<>
       <CardHeading>Gesuchte Katze: {target}</CardHeading>
       <button type="button" disabled={running} onClick={search} className={`${cardPrimary} w-[max(180px,calc(240*var(--u)))]`}>Suchen</button>

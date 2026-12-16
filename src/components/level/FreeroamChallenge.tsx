@@ -170,7 +170,6 @@ export default function FreeroamChallenge() {
     task={<TaskCard level={12} part={0}
       todo={!history.length ? "Verändere den Kratzbaum mit den Werkzeugen unten. Ist er ein gültiger AVL-Baum, klicke auf „Prüfen“."
         : tree && ordered && !imbalance && state.inventory.length === 0 ? "Dein Kratzbaum sieht gut aus. Klicke auf „Prüfen“!" : "Baue einen gültigen AVL-Baum und klicke dann auf „Prüfen“."}
-      tips={["Klick-Alternative: Katze, Korb oder Ast auswählen, dann das Ziel anklicken. Pfeil nach oben dreht eine ausgewählte Katze."]}
       footer={<>
         <ul className="space-y-1 rounded-xl bg-blush px-[0.8em] py-[0.6em] text-[0.88em]" aria-label="Werkzeuge">
           {TOOL_HELP.map(item => {

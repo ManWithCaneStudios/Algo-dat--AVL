@@ -58,8 +58,7 @@ export default function TreeCategoryChallenge() {
     confirmDisabled={!finished || phase !== "answering"}
     task={<TaskCard level={3} part={0} title="Bäume einordnen"
       todo={phase === "complete" ? "Alle fünf richtig! Weiter zu Level 4." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine Zuordnung mit „Bestätigen“." : "Wähle unter dem Baum die passende Kategorie."}
-      rule="AVL-Baum = Suchbaumordnung + an jeder Katze unterscheiden sich die Teilbaumhöhen um höchstens 1."
-      tips={["Prüfe zuerst die Ordnung, dann die Höhen.", "Mit „Rückgängig“ änderst du die letzte Zuordnung."]} />}
+      rule="AVL-Baum = Suchbaumordnung + an jeder Katze unterscheiden sich die Teilbaumhöhen um höchstens 1." />}
     controls={<>
       <TreeProgress current={Math.min(answers.length + 1, categoryTrees.length)} total={categoryTrees.length} />
       {phase === "answering" && finished && <p role="status">Alle fünf Bäume sind eingeordnet. Prüfe deine Zuordnung mit „Bestätigen“.<span className="mt-1 block text-[0.85em] text-ink/70">Mit „Rückgängig“ kannst du sie noch korrigieren.</span></p>}

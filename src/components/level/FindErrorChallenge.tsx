@@ -1,5 +1,5 @@
 "use client";
-import { saveSubmission } from "@/lib/reviews";
+import { noteMistake } from "@/lib/progress";
 import ResultDialog from "./ResultDialog";
 import ErrorReview from "./ErrorReview";
 import { recordCode, ORDER_CODE } from "@/lib/pseudocode";
@@ -69,14 +69,14 @@ export default function FindErrorChallenge() {
       onConfirm={() => {
         if (!finished || phase !== "answering") return;
         recordCode(1, "Fehlerauswahl prüfen", [...ORDER_CODE, "Vergleiche Auswahl mit allen Knoten, die ihre Vorfahrengrenzen verletzen"], "check");
-        
-        saveSubmission(1, "find-errors", errorTrees.flatMap(({tree,wrongValues},i)=>isCorrect(answers[i],i)?[]:[{tree,title: `Fehler finden · Baum ${i+1}`,selected:answers[i],values:[...new Set([...wrongValues,...answers[i]])],choice:answers[i].join(", ")||"Keine Katze",correct:wrongValues.join(", "),why:findTreeErrors(tree).map(e=>e.explanation).join(" ")}])); setNextTask(true);
+        // Checked right away: a wrong selection opens the error screen, all right goes on to 1.3.
+        if (correct === errorTrees.length) setNextTask(true);
+        else { noteMistake(1); setPhase("review"); }
       }}
       confirmDisabled={!finished || phase !== "answering"}
       task={<TaskCard level={1} part={1} title="Fehler finden"
         todo={phase === "complete" ? "Alle Fehler gefunden! Weiter zu 1.3." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine Auswahl mit „Bestätigen“." : <>Klicke alle Katzen an, die falsch sitzen. Dann „{current === errorTrees.length - 1 ? "Auswahl übernehmen" : "Nächster Baum"}“.</>}
-        rule="Prüfe auch die Vorfahren: Die Regel gilt für den ganzen Teilbaum."
-        tips={["Ein zweiter Klick wählt eine Katze wieder ab.", "Es können auch mehrere Katzen falsch sitzen."]} />}
+        rule="Prüfe auch die Vorfahren: Die Regel gilt für den ganzen Teilbaum." />}
       controls={<>
         <TreeProgress current={Math.min(answers.length + 1, errorTrees.length)} total={errorTrees.length} />
         {phase === "answering" && !finished && <>

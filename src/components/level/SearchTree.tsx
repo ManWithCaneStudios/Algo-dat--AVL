@@ -137,18 +137,22 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
   const root=nodes.find(p=>p.node===tree)!;
   const bottom = Math.max(...nodes.map(n => n.y)) + 65;
   const badgePositions=new Map<number,{x:number;y:number}>();
-  const occupied=nodes.flatMap(p=>[{x:p.x-60,y:p.y-142,w:120,h:145},{x:p.x-64,y:p.y,w:128,h:19}]);
+  // Labels are as wide as their text, so a short "BF 0" fits between two neighbouring cats.
+  const badgeWidth=(value:number)=>Math.max(64,Math.round(String(nodeBadges?.[value]??"").length*8.2+22));
+  // A label sits right under its own seat unless another cat, seat or label is in the way.
+  const occupied:{x:number;y:number;w:number;h:number;owner?:number}[]=nodes.flatMap(p=>[{x:p.x-60,y:p.y-142,w:120,h:145,owner:p.node.value},{x:p.x-64,y:p.y,w:128,h:19,owner:p.node.value}]);
   const hits=(a:{x:number;y:number;w:number;h:number},b:{x:number;y:number;w:number;h:number})=>a.x<b.x+b.w+4&&a.x+a.w+4>b.x&&a.y<b.y+b.h+4&&a.y+a.h+4>b.y;
   for(const p of nodes){
     if(!nodeBadges?.[p.node.value])continue;
-    const candidates=[22,52,84,112].flatMap(dy=>[0,-90,90,-160,160].map(dx=>({x:p.x+dx-60,y:p.y+dy,w:120,h:24})));
-    const label=candidates.find(a=>!occupied.some(b=>hits(a,b)))??{x:p.x-60,y:bottom+40+badgePositions.size*32,w:120,h:24};
-    badgePositions.set(p.node.value,{x:label.x+60,y:label.y});occupied.push(label);
+    const w=badgeWidth(p.node.value);
+    const candidates=[22,52,84,112].flatMap(dy=>[0,-90,90,-160,160].map(dx=>({x:p.x+dx-w/2,y:p.y+dy,w,h:24})));
+    const label=candidates.find(a=>!occupied.some(b=>b.owner!==p.node.value&&hits(a,b)))??{x:p.x-w/2,y:bottom+40+badgePositions.size*32,w,h:24};
+    badgePositions.set(p.node.value,{x:label.x+w/2,y:label.y});occupied.push(label);
   }
   const leftmost = Math.min(...nodes.map(node => node.x));
   const rightmost = Math.max(...nodes.map(node => node.x));
-  const viewLeft = Math.min(0, leftmost - 76, ...[...badgePositions.values()].map(p=>p.x-72));
-  const viewRight = Math.max(800, rightmost + 76, ...[...badgePositions.values()].map(p=>p.x+72));
+  const viewLeft = Math.min(0, leftmost - 76, ...[...badgePositions].map(([value,p])=>p.x-badgeWidth(value)/2-12));
+  const viewRight = Math.max(800, rightmost + 76, ...[...badgePositions].map(([value,p])=>p.x+badgeWidth(value)/2+12));
   const baseLeft = Math.min(70, leftmost - 16);
   const baseRight = Math.max(730, rightmost + 16);
   const contentBottom=Math.max(bottom+20,...[...badgePositions.values()].map(p=>p.y+36));
@@ -198,7 +202,8 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
           </g>;
         })}
       </g>
-      <TreeDecorations sessionKey={decorationKey ?? patternId} fixedSeats nodes={nodes} base={{left:baseLeft,right:baseRight,y:bottom}} bounds={{left:viewLeft,right:viewRight}} seatHalfWidth={64} badgeWidth={nodeBadges?120:0}  />
+      <TreeDecorations sessionKey={decorationKey ?? patternId} fixedSeats nodes={nodes} base={{left:baseLeft,right:baseRight,y:bottom}} bounds={{left:viewLeft,right:viewRight}} seatHalfWidth={64} badgeWidth={nodeBadges?120:0}
+        reserved={[...badgePositions].map(([value,p])=>({x:p.x-badgeWidth(value)/2,y:p.y,width:badgeWidth(value),height:24}))} />
       {nodes.map(({ node, x, y }) => (
         <g key={node.value}
           role="button"
@@ -277,7 +282,7 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
           {nodeBadges?.[node.value] && <g pointerEvents="none">
             {(badgePositions.get(node.value)!.x!==x||badgePositions.get(node.value)!.y!==y+22)&&<path d={`M${x} ${y+19} L${badgePositions.get(node.value)!.x} ${badgePositions.get(node.value)!.y}`} fill="none" stroke="#a7b6a1" strokeWidth="1" />}
             <g transform={`translate(${badgePositions.get(node.value)!.x} ${badgePositions.get(node.value)!.y})`}>
-              <rect x={-60} width={120} height={24} rx={8} fill="#faf6ec" stroke="#a7b6a1" />
+              <rect x={-badgeWidth(node.value)/2} width={badgeWidth(node.value)} height={24} rx={8} fill="#faf6ec" stroke="#a7b6a1" />
               <text y={16} textAnchor="middle" fontSize={13} fontWeight={700} fill="#263d31">{nodeBadges[node.value]}</text>
             </g>
           </g>}

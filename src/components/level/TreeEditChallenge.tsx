@@ -1,5 +1,4 @@
 "use client";
-import { saveSubmission } from "@/lib/reviews";
 
 import { manualVisitLines, changedLinkLines } from "@/lib/pseudocode-steps";
 import { recordCode } from "@/lib/pseudocode";
@@ -9,7 +8,7 @@ import type { TreeNode } from "@/lib/search-tree";
 import type { BranchSide } from "@/lib/rotation";
 import { changedCats, deleteKind, findNode, insertSpot, insertValue, replaceNode, replaceWithSuccessor, unbalancedCats } from "@/lib/tree-edit";
 import { attachBranch } from "@/lib/rotation";
-import { completeLevel } from "@/lib/progress";
+import { checkPart, completeLevel } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
@@ -101,8 +100,8 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
   const [state, setState] = useState<Snapshot>({ tree: before, mode: kind === "insert" ? data.followPath ? "path" : "place" : "delete", path: [], marked: [] });
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [message, setMessage] = useState(kind === "insert"
-    ? data.followPath ? `Suche den Platz für Katze ${value}: Klicke zuerst die Wurzel an.` : `Setze Katze ${value} an ihren Platz im Kratzbaum.`
-    : `Katze ${value} zieht aus. Ziehe sie in die Transportbox.`);
+    ? data.followPath ? `Suche den Platz für Katze ${value}: Klicke zuerst die Wurzel an.` : `Katze ${value} wartet im Katzenkorb auf ihren Platz.`
+    : `Katze ${value} zieht aus. Die Transportbox steht schon bereit.`);
   const [details, setDetails] = useState<string[]>([]);
   const [tone, setTone] = useState<"info" | "error" | "success">("info");
 
@@ -129,7 +128,7 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
     recordCode(info.level, `Katze ${value} einfügen`, [`neu ← Knoten(${value}, links = LEER, rechts = LEER)`, parent === undefined ? "Wurzel ← neu" : `Knoten(${parent}).${slotSide === "left" ? "links" : "rechts"} ← neu`, "Höhen und BF auf dem Vorfahrenpfad neu berechnen"], "change");
     update({ ...state, tree: parent === undefined ? {value} : attachBranch(state.tree,parent,slotSide!,{value}), mode: afterChange });
     if (data.mark) say(`Katze ${value} sitzt ${side(slotSide)} an Katze ${parent}. Die Balancefaktoren sind neu berechnet. ${markTask}`);
-    else say("Katze eingesetzt. Mit „Bestätigen“ speicherst du deinen Versuch.");
+    else say("Katze eingesetzt. Mit „Bestätigen“ prüfst du deinen Versuch.");
   }
 
   // ── Deletion ──
@@ -159,7 +158,7 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
     const gapNode=findNode(without,state.gap);if(!gapNode||!without)return;
     const tree=replaceNode(without,state.gap,{...gapNode,value:cat});
     recordCode(info.level,"Katze nachrücken lassen",[`gewählt ← Knoten(${cat})`, `Lücke ← Platz der entfernten Katze ${state.gap}`, "Löse gewählt am bisherigen Platz; seine übrigen Kinder bleiben im Baum", ...changedLinkLines(state.tree,tree)],"change");
-    update({...state,tree,gap:undefined,mode:afterChange});say(data.mark?markTask:"Katze nachgerückt. Mit „Bestätigen“ speicherst du deinen Versuch.");
+    update({...state,tree,gap:undefined,mode:afterChange});say(data.mark?markTask:"Katze nachgerückt. Mit „Bestätigen“ prüfst du deinen Versuch.");
   }
 
   // ── Marking ──
@@ -177,8 +176,9 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
     if(data.followPath&&(state.path.length!==spot.path.length||state.path.some((v,i)=>v!==spot.path[i])))issues.push(`Dein Suchpfad: ${state.path.join(" → ")||"leer"}. Richtig ist ${spot.path.join(" → ")}: kleinere Werte führen nach links, größere nach rechts.`);
     const changed=changedCats(before,expected),wanted=data.mark==="changed"?changed.map(c=>c.value):unbalancedCats(expected).map(c=>c.value);
     if(data.mark){for(const cat of wanted.filter(v=>!state.marked.includes(v))){const c=changed.find(c=>c.value===cat);issues.push(data.mark==="changed"?`Katze ${cat} fehlt: BF vorher ${c?.before}, danach ${c?.after}.`:`Katze ${cat} fehlt: Ihr BF liegt außerhalb von −1 bis +1.`);}for(const cat of state.marked.filter(v=>!wanted.includes(v)))issues.push(`Katze ${cat} wurde zu Unrecht markiert.`);}
-    saveSubmission(info.level,`edit-${step}-${round}`,issues.length?[{tree:state.tree,title:`${info.title} · Teil ${step+1}, Baum ${round+1}`,why:issues.join(" "),selected:state.marked,values:[...new Set([...wanted,...state.marked])],showBalance:!!data.mark,correct:data.mark?`Zu markieren: ${wanted.join(", ")||"keine Katze"}`:undefined}]:[]);
-    onNext();
+    const right=checkPart(info.level,`edit-${step}-${round}`,issues.length?[{tree:state.tree,title:`${info.title} · Teil ${step+1}, Baum ${round+1}`,why:issues.join(" "),selected:state.marked,values:[...new Set([...wanted,...state.marked])],showBalance:!!data.mark,correct:data.mark?`Zu markieren: ${wanted.join(", ")||"keine Katze"}`:undefined}]:[]);
+    if(right)onNext();
+    else{setMessage(`${issues.join(" ")} Korrigiere es mit „Rückgängig“ und bestätige erneut.`);setTone("error");setDetails([]);}
   }
   function clickCat(cat: number) {
     if (state.mode === "path") followPath(cat);
@@ -211,13 +211,8 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
           : state.mode === "delete" ? <>Ziehe Katze <strong>{value}</strong> in die Transportbox.</>
             : state.mode === "fill" ? "Ziehe die Katze, die nachrücken soll, auf den leeren Platz."
               : state.mode === "mark" ? <>{markTask} Dann „Bestätigen“.</>
-                : "Geschafft! Weiter geht es mit „Weiter“."}
-      rule={goal}
-      tips={[
-        ...(state.mode === "place" || state.mode === "delete" || state.mode === "fill" ? ["Statt zu ziehen: erst die Katze anklicken, dann das Ziel."] : []),
-        ...(showBadges ? [showBalance ? "BF = Höhe rechts − Höhe links, die Werte werden automatisch berechnet." : "Die BF-Anzeige ist in den Einstellungen aus: Rechne selbst."] : []),
-        "Tastatur: Katze mit Tab wählen und Enter drücken, danach Platz oder Transportbox ebenso.",
-      ]} />}
+                : "Prüfe deinen Versuch mit „Bestätigen“."}
+      rule={goal} />}
     controls={<>
       <TreeProgress current={round + 1} total={count} />
       <div>

@@ -1,12 +1,11 @@
 "use client";
-import { saveSubmission } from "@/lib/reviews";
 import { recordCode, codeVisit, codeSwap, codeRotation, codeAttach } from "@/lib/pseudocode";
 
 import { useId, useEffect, useRef, useState } from "react";
 import { findImbalance, isSearchTree, swapTreeValues, traceSearch, type TreeNode } from "@/lib/search-tree";
 import { liftLeftChild, liftRightChild, attachBranch, type BranchSide, type LeftRotation } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
-import { completeLevel, noteSwap } from "@/lib/progress";
+import { checkPart, completeLevel, noteSwap } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
@@ -28,7 +27,7 @@ const rotateSteps = (target: number) => [
   `Ist der Baum ausgeglichen, klicke auf „Suchen“. Dann machen sich die Katzen auf den Weg zu Katze ${target}.`,
 ];
 const swapSteps = (target: number) => [
-  "„Der Kratzbaum ist ausgeglichen. Aber die Katzen sitzen noch nicht in der richtigen Reihenfolge. Rotationen verändern die Verbindungen, können diese Reihenfolge jedoch nicht korrigieren.“",
+  "Der Kratzbaum ist ausgeglichen. Aber die Katzen sitzen noch nicht in der richtigen Reihenfolge. Rotationen verändern die Verbindungen, können diese Reihenfolge jedoch nicht korrigieren.",
   "Schau genau hin: Die Suche hat sich bei jeder Katze an die Regel gehalten, kleiner nach links, größer nach rechts. Weil aber Katzen nicht an ihrem Stammplatz sitzen, schickt die Regel sie in die falsche Richtung. Das kennst du schon aus Level 2.",
   "Neue Aufgabe: Stelle die Suchbaumordnung durch Tauschen wieder her. Ziehe eine Katze auf eine andere, um beide zu tauschen, oder klicke sie nacheinander an. Die Äste bleiben dabei stehen, deshalb bleibt der Baum ausgeglichen.",
   `Klicke danach auf „Suchen“. Gelöst ist die Aufgabe, wenn Katze ${target} gefunden wird und die Ordnung im ganzen Baum stimmt. Mit „Rückgängig“ nimmst du einen Tausch zurück.`,
@@ -60,7 +59,7 @@ export default function ChaosTreeChallenge({ initialPhase = "rotate" }: { initia
   const [error, setError] = useState(false);
   const [scene, setScene] = useState(0);
   const [nextLevel, setNextLevel] = useState(false);
-  const [message, setMessage] = useState("Prüfe die Balancefaktoren und gleiche den Kratzbaum mit Rotationen aus.");
+  const [message, setMessage] = useState(initialPhase === "swap" ? "Stelle die Suchbaumordnung durch Tauschen wieder her und klicke dann auf „Suchen“." : "Prüfe die Balancefaktoren und gleiche den Kratzbaum mit Rotationen aus.");
   const { showBalance } = useSettings();
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearInterval(timer.current), []);
@@ -113,7 +112,7 @@ export default function ChaosTreeChallenge({ initialPhase = "rotate" }: { initia
     if(state.shelf)issues.push(`Der Ast ab Katze ${state.shelf.value} liegt noch auf der Ablage.`);
     if(state.misplaced)issues.push(`Der Ast gehört ${sideName(state.misplaced.expectedSide)} an Katze ${state.misplaced.expected}, den Drehpunkt der Rotation.`);
     if(imbalance)issues.push(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${imbalance.rightHeight-imbalance.leftHeight}.`);
-    saveSubmission(11,"balance",issues.length?[{tree:state.tree,title:"Kratzbaum ausgleichen",why:issues.join(" "),shelf:state.shelf,showBalance:true}]:[]);
+    if(!checkPart(11,"balance",issues.length?[{tree:state.tree,title:"Kratzbaum ausgleichen",why:issues.join(" "),shelf:state.shelf,showBalance:true}]:[])){setError(true);setMessage(issues.join(" "));return;}
     setPhase("search"); setScene(value => value + 1);
     runSearch(state.tree, (found, searched) => {
       setError(true);
@@ -140,7 +139,7 @@ export default function ChaosTreeChallenge({ initialPhase = "rotate" }: { initia
     runSearch(tree, (found, searched) => {
       const valid=found&&isSearchTree(tree);
       const why=found ? "Die gesuchte Katze wurde gefunden, aber die Suchbaumordnung ist noch verletzt. Prüfe alle linken und rechten Teilbäume." : `Die Suche endet bei Katze ${searched.at(-1)} in einer Sackgasse. Falsch platzierte Katzen führen die Suche in die falsche Richtung.`;
-      saveSubmission(11,"swap",valid?[]:[{tree,title:"Suchbaumordnung wiederherstellen",why}]);
+      if(!checkPart(11,"swap",valid?[]:[{tree,title:"Suchbaumordnung wiederherstellen",why}])){setError(true);setMessage(`${why} Tausche weiter oder nimm einen Tausch mit „Rückgängig“ zurück.`);return;}
       if(completeLevel(11)){setPhase("done");setMessage("Level 11 ist abgeschlossen.");}
 
     });
@@ -167,16 +166,14 @@ export default function ChaosTreeChallenge({ initialPhase = "rotate" }: { initia
     }}
     devBackHref="/tutorial?part=10.3" onDevSkip={() => { window.clearInterval(timer.current); setSearching(false); setPath([]); if (phase === "rotate" || phase === "search") setPhase("swap"); else setNextLevel(true); }}
     task={<TaskCard level={11} part={inSwap ? 1 : 0}
-      todo={phase === "rotate" ? (error ? "Mache den Schritt mit „Rückgängig“ rückgängig und versuche es neu."
+      todo={phase === "rotate" ? (error && history.length ? "Mache den Schritt mit „Rückgängig“ rückgängig und versuche es neu."
         : state.shelf ? <>Ziehe den Ast ab Katze <strong>{state.shelf.value}</strong> von der Ablage an den richtigen freien Platz.</>
           : state.rotations === 0 ? "Finde die unausgeglichene Katze und gleiche den Baum mit einer Rotation aus."
             : "Ist der Baum jetzt ausgeglichen? Dann klicke auf „Suchen“.")
         : phase === "search" ? (searching ? <>Beobachte die Suche nach Katze <strong>{target}</strong>.</> : "Die Suche ist gescheitert. Klicke auf „Was ist da los?“.")
           : phase === "swap" ? <>Tausche die Katzen, die falsch sitzen, und finde Katze <strong>{target}</strong> mit „Suchen“.</>
             : "Geschafft! Ausgeglichen und richtig sortiert. Weiter zu Level 12."}
-      rule={inSwap ? "Tauschen verändert keine Äste: Die Balance bleibt erhalten, nur die Reihenfolge wird repariert." : "Gleiche Vorzeichen: eine Rotation. Ein Knick braucht eine Doppelrotation."}
-      tips={inSwap ? ["Statt zu ziehen kannst du zwei Katzen auch nacheinander anklicken.", "Für die Challenge zählt jeder Tausch, auch ein zurückgenommener."]
-        : ["Bis zu zwei Rotationen sind möglich.", showBalance ? "BF = Höhe rechts − Höhe links, die Werte werden automatisch berechnet." : "Die BF-Anzeige ist in den Einstellungen aus: Rechne selbst."]} />}
+      rule={inSwap ? "Tauschen verändert keine Äste: Die Balance bleibt erhalten, nur die Reihenfolge wird repariert." : "Gleiche Vorzeichen: eine Rotation. Ein Knick braucht eine Doppelrotation."} />}
     controls={<>
       <CardHeading>{phase === "rotate" ? "Der Kratzbaum wackelt" : `Gesuchte Katze: ${target}`}</CardHeading>
       {phase !== "rotate" && <div className="w-full">

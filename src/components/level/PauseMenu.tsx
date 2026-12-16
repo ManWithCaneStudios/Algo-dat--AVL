@@ -41,9 +41,9 @@ function SleepingMentor() {
     <g>
       <image href="/assets/cat-sleeping.png" x={-150} y={-222} width={300} height={241} className="pause-breathe" />
       <g className="pause-zzz" fill="#faf6ec" stroke={OUTLINE} strokeWidth={1.5} fontWeight={800} fontFamily="var(--font-nunito), sans-serif">
-        <text x={34} y={-166} fontSize={24}>z</text>
-        <text x={56} y={-196} fontSize={30}>z</text>
-        <text x={84} y={-230} fontSize={38}>Z</text>
+        <text x={46} y={-178} fontSize={24}>z</text>
+        <text x={70} y={-208} fontSize={30}>z</text>
+        <text x={100} y={-242} fontSize={38}>Z</text>
       </g>
     </g>
   );
@@ -93,13 +93,8 @@ function PauseScene() {
         <path d="M150 62 C 260 56 330 70 440 62" /><path d="M560 76 C 660 70 760 82 880 74" /><path d="M930 60 C 980 56 1020 64 1060 60" />
       </g>
       {[115, 1085].map(cx => <circle key={cx} cx={cx} cy={69} r={11} fill="#c89267" stroke={OUTLINE} strokeWidth={2.5} />)}
-      {/* Potted plant standing on the beam, its tendrils hang down in front of it (asset 372x785) */}
-      <image href="/assets/plant.png" x={222} y={-20} width={136} height={287} />
-      <g stroke={OUTLINE} strokeWidth={3} strokeLinejoin="round">
-        <path d="M 269 22 L 311 22 L 305 47 L 275 47 Z" fill="#cf8a63" />
-        <path d="M 279 31 Q 290 34 301 31" fill="none" stroke="#b86e4b" strokeWidth={2.5} strokeLinecap="round" />
-        <rect x={264} y={11} width={52} height={13} rx={3} fill="#b86e4b" />
-      </g>
+      {/* Potted plant standing on the beam like on the start screen: the asset's own pot rests on it (asset 372x785) */}
+      <image href="/assets/plant.png" x={222} y={0} width={136} height={287} />
       {/* Seats */}
       <g transform="translate(165 640)">
         <SleepingMentor />

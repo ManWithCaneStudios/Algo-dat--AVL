@@ -159,7 +159,7 @@ export default function SettingsPanel({ compact = false, className = "" }: { com
           checked={settings.voice} onChange={voice => updateSettings({ voice })} animate={ready} />
         <ToggleRow label="Balancefaktor anzeigen" description={compact ? undefined : "Der Balancefaktor wird ab Level 5 automatisch berechnet und angezeigt."}
           checked={settings.showBalance} onChange={showBalance => updateSettings({ showBalance })} animate={ready} />
-        <ToggleRow label="Hinweise anzeigen" description={compact ? undefined : "Die Mentorkatze erklärt neue Aufgaben von selbst, und im Aufgaben-Panel stehen zusätzliche Tipps."}
+        <ToggleRow label="Hinweise anzeigen" description={compact ? undefined : "Die Mentorkatze erklärt neue Aufgaben von selbst. Tipps gibt es jederzeit über den Hinweis-Button."}
           checked={settings.hints} onChange={hints => updateSettings({ hints })} animate={ready} />
       </Section>
       <div className="flex flex-col items-center gap-[0.4em]">

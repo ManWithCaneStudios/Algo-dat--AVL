@@ -1,5 +1,5 @@
 "use client";
-import { saveSubmission } from "@/lib/reviews";
+import { noteMistake } from "@/lib/progress";
 import ResultDialog from "./ResultDialog";
 import ErrorReview from "./ErrorReview";
 import { recordCode, ORDER_CODE } from "@/lib/pseudocode";
@@ -38,7 +38,9 @@ export default function SearchTreeChallenge() {
     if (!finished || phase !== "answering") return;
     
     recordCode(1, "Suchbaumantworten prüfen", [...ORDER_CODE, `richtige Antworten ← ${correct} von ${exampleTrees.length}`], "check");
-    saveSubmission(1, "recognize", exampleTrees.flatMap((tree,i)=>answers[i]===isSearchTree(tree)?[]:[{tree,title: `Suchbäume erkennen · Baum ${i+1}`,choice:answers[i]?"Suchbaum":"Kein Suchbaum",correct:isSearchTree(tree)?"Suchbaum":"Kein Suchbaum",why:explainTree(tree)??"Alle Werte links sind kleiner, alle rechts größer."}])); setNextTask(true);
+    // Checked right away: a wrong answer opens the error screen, all right goes on to 1.2.
+    if (correct === exampleTrees.length) setNextTask(true);
+    else { noteMistake(1); setPhase("review"); }
   }
 
   if (nextTask) return <FindErrorChallenge />;
@@ -50,8 +52,7 @@ export default function SearchTreeChallenge() {
       onConfirm={confirm} confirmDisabled={!finished || phase !== "answering"}
       task={<TaskCard level={1} part={0} title="Suchbäume erkennen"
         todo={phase === "complete" ? "Alle fünf richtig! Weiter zu 1.2." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine fünf Antworten mit „Bestätigen“." : "Ist dieser Kratzbaum ein Suchbaum? Triff deine Entscheidung unten in der Karte."}
-        rule="Links nur kleinere, rechts nur größere Zahlen, und zwar im ganzen Teilbaum."
-        tips={["Mit „Rückgängig“ änderst du die letzte Antwort."]} />}
+        rule="Links nur kleinere, rechts nur größere Zahlen, und zwar im ganzen Teilbaum." />}
       controls={<>
         <TreeProgress current={Math.min(answers.length + 1, exampleTrees.length)} total={exampleTrees.length} />
         {phase === "answering" && !finished && <>

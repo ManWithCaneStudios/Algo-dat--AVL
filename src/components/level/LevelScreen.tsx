@@ -123,11 +123,11 @@ export default function LevelScreen({
 
   // Every level screen belongs to an attempt; a new level starts a new one (for the stars).
   useEffect(() => { enterLevel(level); }, [level]);
-  // Escape pauses the game, unless a dialog is open that Escape closes instead.
+  // Escape pauses the game, unless a dialog is open that Escape closes instead (result and error screens too).
   useEffect(() => {
     if (tutorialOpen || pauseOpen || hintOpen) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented) {
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) {
         if (codeOpen) { rememberedCodeOpen = false; setCodeOpenState(false); }
         else setPauseOpen(true);
       }

@@ -1,5 +1,4 @@
 "use client";
-import { saveSubmission } from "@/lib/reviews";
 
 import { codeRotation, codeAttach } from "@/lib/pseudocode";
 
@@ -7,7 +6,7 @@ import { useId, useState } from "react";
 import { explainTree, findImbalance, isSearchTree, type TreeNode } from "@/lib/search-tree";
 import { type BranchSide, type LeftRotation, type RotationDirection } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
-import { completeLevel } from "@/lib/progress";
+import { checkPart, completeLevel } from "@/lib/progress";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
@@ -105,9 +104,9 @@ function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: {
     setSelected(state.shelf?.value);
     setState({ tree, rotations: state.rotations, placements: [...state.placements, { expected: state.slot.parent, expectedSide: state.slot.side, actual: parent, side }] });
     setResult("editing");
-    setMessage(`Der ganze Ast wurde ${sideName(side)} an Katze ${parent} eingesetzt. Mit „Bestätigen“ speicherst du deinen Versuch.`);
+    setMessage(`Der ganze Ast wurde ${sideName(side)} an Katze ${parent} eingesetzt. Mit „Bestätigen“ prüfst du deinen Versuch.`);
   }
-  function fail(text: string) { saveSubmission(info.level,`rotation-${round}`,[{tree:state.tree,title:`Baum ${round+1}`,why:text,shelf:state.shelf,showBalance:true}]); onNext(); }
+  function fail(text: string) { checkPart(info.level,`rotation-${round}`,[{tree:state.tree,title:`Baum ${round+1}`,why:text,shelf:state.shelf,showBalance:true}]); setResult("error"); setMessage(text); }
   function confirm() {
     if (state.shelf || state.rotations.length === 0) return fail(state.shelf ? `Der Ast ab Katze ${state.shelf.value} wurde noch nicht eingesetzt.` : "Es wurde keine Rotation ausgeführt.");
     const misplaced = state.placements.find(p => p.actual !== p.expected || p.side !== p.expectedSide);
@@ -122,7 +121,7 @@ function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: {
       if (isStraightening(first, k, info) && state.rotations.length === 1) return fail(`Der Knick ist begradigt, aber Katze ${k.top} ist noch unausgeglichen: ${bf}. Führe jetzt noch Schritt 2 aus: Ziehe Katze ${k.grandchild} nach ${word(info.second)} oben.`);
       return fail(`Katze ${imbalance.value} ist noch unausgeglichen: ${bf}. Mache die Rotationen rückgängig. Bei der ${info.title} drehst du zuerst ${word(info.first)} an Katze ${k.child}, dann ${word(info.second)} an Katze ${k.top}.`);
     }
-    saveSubmission(info.level,`rotation-${round}`,[]); onNext();
+    if (checkPart(info.level,`rotation-${round}`,[])) onNext();
   }
 
   const straightened = isStraightening(state.rotations[0], k, info);
@@ -142,16 +141,12 @@ function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: {
       setMessage("Letzten Schritt rückgängig gemacht. Du kannst erneut ziehen.");
     }}
     task={<TaskCard level={info.level} part={round}
-      todo={result === "error" ? "Mache die Schritte mit „Rückgängig“ rückgängig und versuche es neu."
+      todo={result === "error" && history.length ? "Mache die Schritte mit „Rückgängig“ rückgängig und versuche es neu."
         : state.shelf ? <>Ziehe den Ast ab Katze <strong>{state.shelf.value}</strong> von der Ablage an den richtigen freien Platz.</>
           : state.rotations.length === 0 ? <>Schritt 1: Ziehe die Enkelkatze{show(k.grandchild)} nach {word(info.first)} oben.</>
             : straightened && state.rotations.length === 1 ? <>Schritt 2: Ziehe dieselbe Katze nach {word(info.second)} oben.</>
               : "Prüfe die Balancefaktoren und klicke auf „Bestätigen“."}
-      rule={<>Unterschiedliche Vorzeichen ({info.topBF} und {info.childBF}) zeigen einen Knick: Erst {word(info.first)}, dann {word(info.second)} drehen.</>}
-      tips={[
-        "Zwei Rotationen pro Baum. Der Name der Rotation verrät die Reihenfolge.",
-        "Tastatur: Kindkatze fokussieren, dann ← / → oder Enter. Ast: mit Tab einen freien Platz wählen, Enter.",
-      ]} />}
+      rule={<>Unterschiedliche Vorzeichen ({info.topBF} und {info.childBF}) zeigen einen Knick: Erst {word(info.first)}, dann {word(info.second)} drehen.</>} />}
     controls={<>
       <TreeProgress current={round + 1} total={3} />
       <ol className="w-full space-y-1 text-left text-[0.9em]" aria-label={status}>

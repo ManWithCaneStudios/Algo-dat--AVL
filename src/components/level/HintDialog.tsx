@@ -11,6 +11,7 @@ export default function HintDialog({ hints, onClose, onTutorial }: { hints: stri
  <button className="hint-close" aria-label="Hinweise schließen" onClick={onClose}><X size={24}/></button>
  <h2 id="hint-title" className="text-center text-2xl font-extrabold">Hinweise</h2>
  <div className="hint-paper" aria-live="polite"><p className="text-center text-base leading-relaxed">{hints[index]}</p></div>
+ {hints.length>1&&<p className="mt-2 text-center text-xs font-bold text-ink/60">Tipp {index+1} von {hints.length}</p>}
  <nav className="mt-4 flex justify-center gap-3" aria-label="Hinweise durchblättern"><button className="code-history-button" disabled={index===0} onClick={()=>setIndex(index-1)}>Zurück</button><button className="code-history-button code-history-next" disabled={index===hints.length-1} onClick={()=>setIndex(index+1)}>Weiter</button></nav>
  {onTutorial&&<button className="mx-auto mt-2 block rounded px-2 py-1 text-xs hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-forest" onClick={onTutorial}>Tutorial wiederholen</button>}
  </section></dialog>;

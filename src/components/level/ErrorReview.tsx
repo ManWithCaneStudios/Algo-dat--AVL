@@ -6,18 +6,20 @@ import ResultDialog from "./ResultDialog";
 import ReviewViewport from "./ReviewViewport";
 import SearchTree from "./SearchTree";
 export type ReviewCase = { geometry?: "search" | "edit" | "rotation"; tree?: TreeNode; title: string; why: string; choice?: string; correct?: string; values?: number[]; selected?: number[]; showBalance?: boolean; shelf?: TreeNode };
-export default function ErrorReview({ cases, onRetry, retryLabel = "Erneut versuchen" }: { cases: ReviewCase[]; onRetry: () => void; retryLabel?: string }) {
+/** `onClose`: what closing the screen (X, Escape) does; without it the review can be opened again by its button. */
+export default function ErrorReview({ cases, onRetry, onClose, retryLabel = "Erneut versuchen" }: { cases: ReviewCase[]; onRetry: () => void; onClose?: () => void; retryLabel?: string }) {
  const [stage,setStage]=useState<"loss"|"review">("loss");
  const [open,setOpen]=useState(true),[index,setIndex]=useState(0);
  const ref=useRef<HTMLDialogElement>(null);
+ const close=()=>onClose?onClose():setOpen(false);
  useEffect(()=>{const el=ref.current;if(open && stage === "review")el?.showModal();else el?.close();return()=>el?.close();},[open,stage]);
  const item=cases[Math.min(index,cases.length-1)];
  if(!item)return null;
  const facts=item.tree ? nodeFacts(item.tree) : [];
  const values=item.values??[...findTreeErrors(item.tree).map(e=>e.value),...(item.showBalance?facts.filter(f=>Math.abs(f.bf)>1).map(f=>f.node.value):[])];
  return <><button type="button" className="code-history-button" onClick={()=>setOpen(true)}>Fehlerauswertung öffnen</button>
- {open && stage === "loss" && <ResultDialog won={false} title="Schau noch einmal hin" text={ `Wir schauen uns gemeinsam an, was nicht gepasst hat und warum. ${cases.length > 1 ? "Du kannst die Fehler anschließend einzeln durchgehen." : "Der Baum zeigt dir gleich die betroffene Stelle."}`} onContinue={()=>setStage("review")} onClose={()=>setOpen(false)} />}
- <dialog ref={ref} className="error-review" aria-labelledby="error-review-title" onCancel={e=>{e.preventDefault();setOpen(false);}}>
+ {open && stage === "loss" && <ResultDialog won={false} title="Schau noch einmal hin" text={ `Wir schauen uns gemeinsam an, was nicht gepasst hat und warum. ${cases.length > 1 ? "Du kannst die Fehler anschließend einzeln durchgehen." : "Der Baum zeigt dir gleich die betroffene Stelle."}`} onContinue={()=>setStage("review")} onClose={close} />}
+ <dialog ref={ref} className="error-review" aria-labelledby="error-review-title" onCancel={e=>{e.preventDefault();close();}}>
  <header className="error-review-header"><h2 id="error-review-title">Fehlerauswertung</h2></header>
  <div className="error-review-body">
  <section className="error-review-picture" aria-label="Baum mit Fehlerstellen"><h3 className="font-extrabold">{item.title}</h3><ReviewViewport key={index}>{item.tree ? <SearchTree naturalSize geometry={item.geometry} tree={item.tree} interactionDisabled errorValues={values} selectedValues={item.selected} nodeBadges={item.showBalance?Object.fromEntries(facts.map(f=>[f.node.value,`L ${f.left} · R ${f.right} · BF ${f.bf}`])):undefined}/> : <p className="p-8 text-center">Der Kratzbaum ist leer. Es sitzt noch keine Katze darin.</p>}</ReviewViewport>

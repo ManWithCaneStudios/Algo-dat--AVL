@@ -1,12 +1,11 @@
 "use client";
-import { saveSubmission } from "@/lib/reviews";
 
 import { recordCode } from "@/lib/pseudocode";
 
 import { useState } from "react";
 import Link from "next/link";
 import { nodeFacts } from "@/lib/tutorial-exercises";
-import { completeLevel } from "@/lib/progress";
+import { checkPart, completeLevel } from "@/lib/progress";
 import type { TreeNode } from "@/lib/search-tree";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
@@ -41,8 +40,7 @@ export default function BalanceFactorChallenge({ initialRound = 0 }: { initialRo
       confirmDisabled undoDisabled onDevBack={() => setComplete(false)} onDevSkip={() => setNextLevel(true)}
       task={<TaskCard level={4} part={2}
         todo="Level 4 geschafft! Ab jetzt können die Höhen und Balancefaktoren automatisch angezeigt werden."
-        rule="BF = Höhe rechts − Höhe links"
-        tips={["L = linke Höhe · R = rechte Höhe. Die Rechnungen stehen unter dem Baum."]} />}
+        rule="BF = Höhe rechts − Höhe links" />}
       controls={<>
         <TreeProgress current={3} total={3} />
         <CardHeading>Alle drei Bäume geschafft!</CardHeading>
@@ -114,7 +112,8 @@ function BalanceRound({ round, tree, manualValues, onNext, onPrevious }: { round
       if (state.marked.includes(f.node.value) !== unbalanced) errors.push({ value: f.node.value, message: unbalanced ? `Nicht markiert: BF ${f.bf} liegt außerhalb von −1 bis +1.` : `Zu Unrecht markiert: BF ${f.bf} ist zulässig.` });
     }
     setIssues(errors);
-    saveSubmission(4, `balance-${round}`, errors.map(issue=>({tree,title:`Baum ${round+1} · Katze ${issue.value}`,why:issue.message,values:[issue.value],showBalance:true}))); onNext();
+    // A wrong tree opens the error screen right away; the wrong cats stay marked for correcting.
+    if (checkPart(4, `balance-${round}`, errors.map(issue=>({tree,title:`Baum ${round+1} · Katze ${issue.value}`,why:issue.message,values:[issue.value],showBalance:true})))) onNext();
   }
   function changeField(field: "left" | "right" | "bf", value: string) {
     if (state.selected === undefined || !entry) return;
@@ -132,8 +131,7 @@ function BalanceRound({ round, tree, manualValues, onNext, onPrevious }: { round
       todo={result === "review" ? "Lies, was nicht stimmt, und korrigiere deine Eingaben."
         : state.stage === "calculate" ? <>{round === 0 ? "Berechne alle fünf Katzen" : round === 1 ? "Die Blätter sind fertig: Berechne die übrigen Katzen" : "Berechne die drei offenen Katzen"}. Klicke eine Katze an und trage Höhe links, Höhe rechts und BF ein.</>
           : "Markiere alle Katzen mit BF unter −1 oder über +1, dann „Bestätigen“."}
-      rule={<>BF = Höhe rechts − Höhe links · leer: Höhe 0 · Blatt: Höhe 1 · zulässig: −1, 0, +1</>}
-      tips={["Arbeite von unten nach oben: Erst die Kinder, dann ihre Eltern.", "Nach jeder Zahl springt der Fokus weiter; der letzte Wert übernimmt die Rechnung."]} />}
+      rule={<>BF = Höhe rechts − Höhe links · leer: Höhe 0 · Blatt: Höhe 1 · zulässig: −1, 0, +1</>} />}
     controls={<>
       <div className="flex flex-col items-center gap-[max(4px,calc(8*var(--u)))]">
         <TreeProgress current={round + 1} total={3} />
