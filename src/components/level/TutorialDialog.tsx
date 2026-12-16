@@ -2,10 +2,13 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
+import TutorialNarration from "./TutorialNarration";
+import { recordingForPage, type TutorialAudioId } from "@/lib/tutorial-audio";
 
 type TutorialDialogProps = {
   /** Ein Eintrag pro Tutorialschritt (eine Tatze pro Schritt) */
   steps: string[];
+  audioId?: TutorialAudioId;
   open: boolean;
   onClose: () => void;
 };
@@ -20,7 +23,7 @@ const dialogButton =
  * mehreren Schritten. Die Tatzen oben zeigen Anzahl und Fortschritt der
  * Schritte, „Weiter“ springt zum nächsten Schritt, „Zurück“ zum vorherigen.
  */
-export default function TutorialDialog({ steps, open, onClose }: TutorialDialogProps) {
+export default function TutorialDialog({ steps, open, onClose, audioId }: TutorialDialogProps) {
   const [index, setIndex] = useState(0);
   const titleId = useId();
   const nextRef = useRef<HTMLButtonElement>(null);
@@ -58,7 +61,7 @@ export default function TutorialDialog({ steps, open, onClose }: TutorialDialogP
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/35 p-4 backdrop-blur-[2px]"
       onClick={close}
     >
       <section
@@ -66,7 +69,7 @@ export default function TutorialDialog({ steps, open, onClose }: TutorialDialogP
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
-        className="relative grid w-full max-w-[max(560px,calc(1195*var(--u)))] animate-fade-up grid-cols-1 gap-6 rounded-[max(24px,calc(50*var(--u)))] bg-cream p-6 shadow-[0_30px_80px_-30px_rgba(20,20,20,0.5)] md:grid-cols-[calc(360*var(--u))_1fr] md:gap-0 md:py-[calc(50*var(--u))] md:pr-[calc(120*var(--u))] md:pl-0"
+        className="relative my-auto grid w-full max-w-[max(560px,calc(1195*var(--u)))] animate-fade-up grid-cols-1 gap-6 rounded-[max(24px,calc(50*var(--u)))] bg-cream p-6 shadow-[0_30px_80px_-30px_rgba(20,20,20,0.5)] md:grid-cols-[calc(360*var(--u))_1fr] md:gap-0 md:py-[calc(50*var(--u))] md:pr-[calc(120*var(--u))] md:pl-0"
       >
         {/* Blätter in der linken oberen Ecke */}
         <Image
@@ -80,7 +83,8 @@ export default function TutorialDialog({ steps, open, onClose }: TutorialDialogP
         />
 
         {/* Tutorialkatze */}
-        <div className="flex items-end justify-center md:pl-[calc(60*var(--u))]">
+        <div className="flex flex-col items-center justify-end gap-1 md:pl-[calc(60*var(--u))]">
+          {audioId && <TutorialNarration key={`${audioId}-${index}`} recording={recordingForPage(audioId, index)} />}
           <Image
             src="/assets/cat-tutor.png"
             alt="Tutorialkatze mit Brille und Halstuch"
@@ -146,6 +150,7 @@ export default function TutorialDialog({ steps, open, onClose }: TutorialDialogP
               {steps[index]}
             </p>
           </div>
+
 
           {/* Navigation */}
           <div className="mt-6 flex justify-center gap-[max(12px,calc(20*var(--u)))] md:mt-[calc(30*var(--u))]">

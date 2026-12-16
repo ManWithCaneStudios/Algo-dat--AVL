@@ -1,8 +1,11 @@
 "use client";
+import { saveSubmission } from "@/lib/reviews";
+import ResultDialog from "./ResultDialog";
+import ErrorReview from "./ErrorReview";
+import { recordCode, ORDER_CODE } from "@/lib/pseudocode";
 
 import { useState } from "react";
 import { findTreeErrors } from "@/lib/search-tree";
-import { noteMistake } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
@@ -16,7 +19,6 @@ const steps = [
   "Denke auch an die Vorfahren: Die Suchbaumregel gilt für den gesamten linken und rechten Teilbaum. Markiere alle falsch platzierten Katzen. Ein erneuter Klick wählt eine Katze wieder ab.",
   "Mit „Nächster Baum“ übernimmst du deine Auswahl; beim letzten Baum heißt der Knopf „Auswahl übernehmen“. Nach fünf Bäumen prüfst du deine Antworten mit „Bestätigen“. Mit „Rückgängig“ kannst du deine Auswahl korrigieren.",
 ];
-const buttonClass = "rounded-2xl border-2 border-line bg-cream-light px-6 py-3 text-lg font-bold transition hover:border-forest hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest";
 
 export default function FindErrorChallenge() {
   const { errorTrees } = useTutorialExercises();
@@ -34,6 +36,7 @@ export default function FindErrorChallenge() {
   const correct = answers.filter(isCorrect).length;
 
   function toggle(value: number) {
+    recordCode(1, `Katze ${value} ${selection.includes(value) ? "abwählen" : "markieren"}`, [`Auswahl.${selection.includes(value) ? "entfernen" : "hinzufügen"}(${value})`]);
     setHistory(previous => [...previous, selection]);
     setSelection(previous => previous.includes(value) ? previous.filter(item => item !== value) : [...previous, value]);
   }
@@ -59,14 +62,15 @@ export default function FindErrorChallenge() {
   if (nextTask) return <SearchPathChallenge />;
 
   return (
-    <LevelScreen level={1} title="Fehler finden" tutorialSteps={steps} wideWorkspace
+    <LevelScreen level={1} title="Fehler finden" tutorialAudioId={"1.2"} tutorialSteps={steps} wideWorkspace
       devBackHref="/tutorial?part=1.1" onDevSkip={() => setNextTask(true)}
       onUndo={undo}
       undoDisabled={(answers.length === 0 && history.length === 0) || phase === "complete"}
       onConfirm={() => {
         if (!finished || phase !== "answering") return;
-        if (correct < errorTrees.length) noteMistake(1);
-        setPhase(correct === errorTrees.length ? "complete" : "review");
+        recordCode(1, "Fehlerauswahl prüfen", [...ORDER_CODE, "Vergleiche Auswahl mit allen Knoten, die ihre Vorfahrengrenzen verletzen"], "check");
+        
+        saveSubmission(1, "find-errors", errorTrees.flatMap(({tree,wrongValues},i)=>isCorrect(answers[i],i)?[]:[{tree,title: `Fehler finden · Baum ${i+1}`,selected:answers[i],values:[...new Set([...wrongValues,...answers[i]])],choice:answers[i].join(", ")||"Keine Katze",correct:wrongValues.join(", "),why:findTreeErrors(tree).map(e=>e.explanation).join(" ")}])); setNextTask(true);
       }}
       confirmDisabled={!finished || phase !== "answering"}
       task={<TaskCard level={1} part={1} title="Fehler finden"
@@ -97,22 +101,7 @@ export default function FindErrorChallenge() {
               onSelectNode={finished ? undefined : toggle}
               selectedValues={finished ? answers[current] : selection} />
           </div>
-        </> : phase === "review" ? <div className="challenge-result" role="status">
-          <h2 className="text-2xl font-extrabold">{correct} von 5 richtig</h2>
-          <p>Diese Katzen haben sich verirrt:</p>
-          <ul className="space-y-3">{errorTrees.map(({ tree, wrongValues }, i) => !isCorrect(answers[i], i) &&
-            <li key={i} className="rounded-xl bg-blush p-3"><strong>Baum {i + 1}: {wrongValues.length === 1 ? "Katze" : "Katzen"} {wrongValues.join(", ")}.</strong> Gewählt: {answers[i].join(", ")}. {findTreeErrors(tree).map(error => error.explanation).join(" ")}</li>
-          )}</ul>
-          <button type="button" className={buttonClass} onClick={reset}>Noch einmal versuchen</button>
-          <p className="text-sm">Oder korrigiere deine Auswahl mit „Rückgängig“.</p>
-        </div> : <div className="challenge-result text-center" role="status">
-          <p className="text-5xl" aria-hidden="true">✓</p>
-          <h2 className="text-3xl font-extrabold">Alle Fehler gefunden!</h2>
-          <p>Du hast in allen fünf Bäumen alle falsch platzierten Katzen erkannt.</p>
-          <p className="rounded-2xl bg-blush p-5">1.2 · Fehler finden abgeschlossen</p>
-          <button type="button" className={`${buttonClass} bg-forest text-cream-light hover:bg-forest-dark`} onClick={() => setNextTask(true)}>Weiter zu 1.3 · Suchpfad verfolgen</button>
-          <button type="button" className={buttonClass} onClick={reset}>1.2 wiederholen</button>
-        </div>}
+        </> : phase === "review" ? <ErrorReview cases={errorTrees.flatMap(({tree,wrongValues},i)=>isCorrect(answers[i],i)?[]:[{tree,title: `Baum ${i+1}`,selected:answers[i],values:[...new Set([...wrongValues,...answers[i].filter(v=>!wrongValues.includes(v))])],choice:answers[i].join(", ")||"Keine Katze",correct:wrongValues.join(", "),why:findTreeErrors(tree).map(error=>error.explanation).join(" ")}])} onRetry={reset} /> : <ResultDialog won title="Alle Fehler gefunden!" text="Du hast in allen fünf Bäumen die falsch sitzenden Katzen erkannt. Als Nächstes verfolgst du einen Suchpfad." onContinue={()=>setNextTask(true)} />}
       </div>
     </LevelScreen>
   );

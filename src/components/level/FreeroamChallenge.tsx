@@ -1,6 +1,8 @@
 "use client";
+import ErrorReview from "./ErrorReview";
+import { recordCode, codeVisit, codeSwap, codeRotation, codeAttach, ORDER_CODE, BALANCE_CODE } from "@/lib/pseudocode";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useId, useEffect, useRef, useState, type FormEvent } from "react";
 import { RefreshCw, RotateCcw, Search } from "lucide-react";
 import { explainTree, findImbalance, isSearchTree, traceSearch } from "@/lib/search-tree";
 import type { BranchSide } from "@/lib/rotation";
@@ -32,6 +34,7 @@ const TOOL_HELP: { tool: Tool; label: string; help: string }[] = [
 
 export default function FreeroamChallenge() {
   const { freeroamSeed } = useTutorialExercises();
+  const decorationKey = useId();
   const attempt = useAttempt(12);
   const [initial, setInitial] = useState(() => generateFreeroam(freeroamSeed));
   const [state, setState] = useState<FreeroamState>(initial);
@@ -55,28 +58,31 @@ export default function FreeroamChallenge() {
     setWarning(!!orderProblem);
     setMessage(orderProblem ? `${text} Achtung: ${orderProblem}` : text);
   }
-  function fail(error: unknown) { setWarning(true); setMessage(error instanceof Error ? error.message : "Das hat nicht geklappt."); }
+  function fail(error: unknown) { recordCode(12, "Aktion abgelehnt", [error instanceof Error ? error.message : "Aktion nicht möglich", "Baum bleibt unverändert"], "check"); setWarning(true); setMessage(error instanceof Error ? error.message : "Das hat nicht geklappt."); }
 
   function insert(parent?: number, side?: BranchSide) {
-    try { apply(insertBasket(state, parent, side), parent === undefined ? `Katze ${state.basket} sitzt jetzt ganz oben.` : `Katze ${state.basket} sitzt jetzt ${sideName(side)} an Katze ${parent}. Im Korb wartet schon die nächste.`); noteTool(12, "insert"); } catch (error) { fail(error); }
+    try { const next = insertBasket(state, parent, side); apply(next, parent === undefined ? `Katze ${state.basket} sitzt jetzt ganz oben.` : `Katze ${state.basket} sitzt jetzt ${sideName(side)} an Katze ${parent}. Im Korb wartet schon die nächste.`); recordCode(12, "Katze einfügen", [`neu ← Knoten(${state.basket}, links = LEER, rechts = LEER)`, parent === undefined ? "Wurzel ← neu" : `Knoten(${parent}).${side === "left" ? "links" : "rechts"} ← neu`, `Korb ← Knoten(${next.basket})`, "Höhen und BF neu berechnen"], "change"); noteTool(12, "insert"); } catch (error) { fail(error); }
   }
   function attach(index: number, parent?: number, side?: BranchSide) {
     const branch = state.inventory[index];
-    try { apply(attachInventory(state, index, parent, side), `Der Ast ab Katze ${branch.value} hängt jetzt ${parent === undefined ? "ganz oben" : `${sideName(side)} an Katze ${parent}`}.`); } catch (error) { fail(error); }
+    try { apply(attachInventory(state, index, parent, side), `Der Ast ab Katze ${branch.value} hängt jetzt ${parent === undefined ? "ganz oben" : `${sideName(side)} an Katze ${parent}`}.`); codeAttach(12, branch.value, parent, side); } catch (error) { fail(error); }
   }
   function remove(value: number) {
     const { state: next, orphans } = removeCat(state, value);
+    recordCode(12, `Katze ${value} herausnehmen`, [`k ← Knoten(${value})`, "Lege die vorhandenen Kindteilbäume auf die Ablage", "Ersetze k an seinem bisherigen Platz durch LEER", "Höhen und BF neu berechnen", "// In der Werkstatt werden Kinder zunächst nicht automatisch nachgerückt."], "change");
     noteTool(12, "delete");
     apply(next, `Katze ${value} ist in die Transportbox gestiegen.${orphans.length ? ` ${orphans.length === 1 ? `Ihr Ast ab Katze ${orphans[0].value} wartet` : `Ihre Äste ab Katze ${orphans.map(o => o.value).join(" und ")} warten`} auf der Ablage.` : ""}`);
   }
   function swap(first: number, second: number) {
     if (!treeValues(state.tree).includes(first) || !treeValues(state.tree).includes(second)) return;
+    codeSwap(12, first, second);
     noteTool(12, "swap");
     apply(swapCats(state, first, second), `Katzen ${first} und ${second} haben die Plätze getauscht.`);
   }
   function rotate(value: number) {
     const rotation = rotateUp(state, value);
     if (!rotation) return;
+    codeRotation(12, { pivot: rotation.pivot, lifted: value, shelf: rotation.orphan, direction: rotation.direction }, state.tree!);
     noteTool(12, "rotate");
     setScene(previous => previous + 1);
     apply(rotation.state, `${rotation.direction === "left" ? "Linksrotation" : "Rechtsrotation"}: Katze ${value} ist über Katze ${rotation.pivot} aufgestiegen.${rotation.orphan ? ` Ihr innerer Ast ab Katze ${rotation.orphan.value} wartet auf der Ablage. Setze ihn wieder ein.` : ""}`);
@@ -87,7 +93,8 @@ export default function FreeroamChallenge() {
     const target = Number(query);
     if (!Number.isInteger(target) || query.trim() === "") { setWarning(true); setMessage("Gib eine ganze Zahl ein, um eine Katze zu suchen."); return; }
     stopSearch();
-    if (!state.tree) { setWarning(true); setMessage("Der Kratzbaum ist leer. Hier gibt es noch niemanden zu finden."); return; }
+    if (!state.tree) { recordCode(12,"Suche im leeren Baum",[`Ziel ← ${target}`,"aktuell ← LEER","gib NICHT GEFUNDEN zurück"],"compare"); setWarning(true); setMessage("Der Kratzbaum ist leer. Hier gibt es noch niemanden zu finden."); return; }
+    recordCode(12, "Suche starten", [`Ziel ← ${target}`, "aktuell ← Wurzel"]);
     const result = traceSearch(state.tree, target);
     noteTool(12, "search");
     let index = 0;
@@ -95,6 +102,7 @@ export default function FreeroamChallenge() {
     timer.current = window.setInterval(() => {
       if (index < result.path.length) {
         const value = result.path[index];
+        codeVisit(12, value, target);
         setPath(result.path.slice(0, ++index));
         setMessage(value === target ? `Katze ${target} erreicht!` : `${target} ist ${target < value ? "kleiner" : "größer"} als ${value}. Die Suche geht nach ${target < value ? "links" : "rechts"}.`);
         return;
@@ -102,6 +110,7 @@ export default function FreeroamChallenge() {
       window.clearInterval(timer.current);
       setSearching(false);
       if (result.found) { setFound(target); setMessage(`Gefunden! Katze ${target} sitzt am Ende des Wegs ${result.path.join(" → ")}. Das waren ${result.path.length} Schritte.`); return; }
+      recordCode(12, "Suche ohne Treffer", ["aktuell ← LEER", "gib NICHT GEFUNDEN zurück"], "compare");
       setWarning(true);
       setMessage(treeValues(state.tree).includes(target)
         ? `Sackgasse bei Katze ${result.path.at(-1)}: Katze ${target} sitzt zwar im Baum, aber die Suche findet sie nicht. Die Suchbaumordnung ist verletzt. Tausche die falsch sitzenden Katzen.`
@@ -111,8 +120,10 @@ export default function FreeroamChallenge() {
     }, 600);
   }
 
+  const [review, setReview] = useState(false);
   function check() {
     stopSearch();
+    recordCode(12, "AVL-Baum prüfen", [...ORDER_CODE, ...BALANCE_CODE, "nichtLeer ← Wurzel ≠ LEER", "gültig ← nichtLeer UND ordnung UND balanciert UND Ablage ist leer", "Levelabschluss ← gültig UND Änderungsverlauf ist nicht leer"], "check");
     const imbalance = findImbalance(state.tree);
     const problems = [
       !state.tree && "Der Kratzbaum ist leer.",
@@ -121,15 +132,18 @@ export default function FreeroamChallenge() {
       imbalance && `Katze ${imbalance.value} ist aus dem Gleichgewicht: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${imbalance.rightHeight - imbalance.leftHeight}. Eine passende Rotation hilft.`,
     ].filter(Boolean) as string[];
     setWarning(problems.length > 0);
+    setReview(problems.length > 0);
     // Freies Spiel counts as finished once the player built (changed) a valid AVL tree.
     if (!problems.length && history.length) completeLevel(12);
     setMessage(problems.length ? problems.join(" ") : `Perfekt! Dein Kratzbaum mit ${treeValues(state.tree).length} Katzen ist ein gültiger AVL-Baum: richtig sortiert und überall im Gleichgewicht. Die Katzen schnurren zufrieden.${history.length ? "" : " Für den Stern verändere ihn zuerst selbst und prüfe dann erneut."}`);
   }
   function reset() {
+    recordCode(12, "Baum zurücksetzen", ["Zustand ← Ausgangszustand", "// Bisheriger Zustand bleibt rückgängig machbar."]);
     stopSearch(); setHistory(previous => [...previous, state]); setState(initial); setScene(previous => previous + 1);
     setWarning(false); setMessage("Der Kratzbaum ist wieder im Ausgangszustand. Mit „Rückgängig“ holst du deinen letzten Stand zurück.");
   }
   function newTree() {
+    recordCode(12, "Neuer Baum", ["Zustand ← erzeuge gültigen AVL-Übungsbaum", "Verlauf der Baumzustände ← leere Liste", "Ablage ← leere Liste", "Korb ← neue freie Katze"]);
     stopSearch();
     const next = generateFreeroam(state.seed + 7919);
     setInitial(next); setState(next); setHistory([]); setScene(previous => previous + 1);
@@ -145,7 +159,7 @@ export default function FreeroamChallenge() {
     { label: "Ablage leer", ok: state.inventory.length === 0 },
   ];
 
-  return <LevelScreen level={12} title="Freies Spiel" tutorialSteps={steps} wideWorkspace confirmLabel="Prüfen"
+  return <LevelScreen pseudocodeEnabled level={12} title="Freies Spiel" tutorialAudioId={"12"} tutorialSteps={steps} wideWorkspace confirmLabel="Prüfen"
     onConfirm={check} confirmDisabled={searching}
     undoDisabled={!history.length || searching} onUndo={() => {
       if (!history.length) return;
@@ -200,8 +214,9 @@ export default function FreeroamChallenge() {
     </>}
   >
     <div className="challenge-workspace">
+    {review && warning && <ErrorReview key={message} cases={[{tree:state.tree,title:"Dein Kratzbaum",why:message,showBalance:true,shelf:state.inventory[0]}]} retryLabel="Baum bearbeiten" onRetry={()=>setReview(false)} />}
       <div className="challenge-tree">
-        <FreeroamScene key={scene} docked state={state} pathValues={path} foundValue={found} locked={searching}
+        <FreeroamScene decorationKey={`${decorationKey}-${initial.seed}`} key={scene} docked state={state} pathValues={path} foundValue={found} locked={searching}
           onInsert={insert} onAttach={attach} onDelete={remove} onSwap={swap} onRotate={rotate}
           onMessage={text => { setWarning(false); setMessage(text); }} />
       </div>

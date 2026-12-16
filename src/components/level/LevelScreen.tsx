@@ -1,26 +1,37 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { DEV_PARTS } from "@/lib/dev-navigation";
 import { CircleHelp, Code, House } from "lucide-react";
-import { enterLevel, noteUndo } from "@/lib/progress";
+import { dismissLevelResult, leaveLevel, enterLevel, noteUndo, useLevelToast } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import LevelBackground from "./LevelBackground";
 import LevelToast from "./LevelToast";
 import PauseMenu from "./PauseMenu";
 import TaskPanel from "./TaskPanel";
+import PseudocodePanel from "./PseudocodePanel";
+import { useCode, setCodeEnabled } from "@/lib/pseudocode";
+import HintDialog from "./HintDialog";
+import { hintsFor } from "@/lib/hints";
 import TutorialDialog from "./TutorialDialog";
+import { type TutorialAudioId } from "@/lib/tutorial-audio";
 
 // Bleibt über Runden und Level hinweg erhalten, solange die App offen ist:
 // Wer die Aufgabe einklappt, muss das nicht in jedem Level erneut tun.
 let rememberedTaskOpen = true;
+let rememberedCodeOpen = false;
 
 type LevelScreenProps = {
   level: number;
+  devPart?: string;
   title: string;
   /** Einführungstexte der Tutorialkatze; erscheinen beim Betreten des Levels */
   tutorialSteps?: string[];
+  tutorialAudioId?: TutorialAudioId;
+  pseudocodeEnabled?: boolean;
+  onLevelContinue?: () => void;
   /** Inhalt des Aufgaben-Panels */
   task?: React.ReactNode;
   /** Steuerungskarte unter dem Aufgaben-Panel: Fortschritt, Auswahl, Rückmeldungen */
@@ -68,6 +79,9 @@ export default function LevelScreen({
   level,
   title,
   tutorialSteps = [],
+  tutorialAudioId,
+  pseudocodeEnabled = false,
+  onLevelContinue,
   task,
   controls,
   side,
@@ -78,19 +92,32 @@ export default function LevelScreen({
   undoDisabled = false,
   confirmDisabled = false,
   wideWorkspace = false,
-  onDevSkip,
-  onDevBack,
-  devBackHref,
+  devPart,
   confirmLabel = "Bestätigen",
   taskClassName = "",
   showTutorialInitially = true,
 }: LevelScreenProps) {
   const router = useRouter();
+  const params = useSearchParams();
+  const devJump = process.env.NODE_ENV === "development" && params.get("dev") === "1";
+  const devIndex = DEV_PARTS.indexOf(devPart ?? (tutorialAudioId === "4" ? "4.1" : tutorialAudioId ?? String(level)));
+  function jumpDev(delta: number) { const target=DEV_PARTS[devIndex+delta]; if(target){dismissLevelResult();leaveLevel();router.push(`/tutorial?part=${encodeURIComponent(target)}&dev=1&jump=${Date.now()}`);} }
+  const [codeOpenState, setCodeOpenState] = useState(() => rememberedCodeOpen);
+  const codeOpen = pseudocodeEnabled && codeOpenState;
+  useEffect(() => { setCodeEnabled(pseudocodeEnabled); }, [pseudocodeEnabled]);
+  function setCodeOpen(value: boolean | ((current: boolean) => boolean)) {
+    const next = typeof value === "function" ? value(codeOpen) : value;
+    rememberedCodeOpen = next;
+    setCodeOpenState(next);
+  }
+  const codeEvents = useCode(level);
   const { hints } = useSettings();
+  const result = useLevelToast();
   // "auto": opened on entering the level, only shown with hints on; "manual": opened with the help button.
-  const [tutorial, setTutorial] = useState<"auto" | "manual" | false>(showTutorialInitially && tutorialSteps.length > 0 ? "auto" : false);
-  const tutorialOpen = tutorial === "manual" || (tutorial === "auto" && hints);
+  const [tutorial, setTutorial] = useState<"auto" | "manual" | false>(devJump && tutorialSteps.length > 0 ? "manual" : showTutorialInitially && tutorialSteps.length > 0 ? "auto" : false);
+  const tutorialOpen = !result && (tutorial === "manual" || (tutorial === "auto" && hints));
   const setTutorialOpen = (open: boolean) => setTutorial(open ? "manual" : false);
+  const [hintOpen, setHintOpen] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
   const closePause = useCallback(() => setPauseOpen(false), []);
 
@@ -98,13 +125,16 @@ export default function LevelScreen({
   useEffect(() => { enterLevel(level); }, [level]);
   // Escape pauses the game, unless a dialog is open that Escape closes instead.
   useEffect(() => {
-    if (tutorialOpen || pauseOpen) return;
+    if (tutorialOpen || pauseOpen || hintOpen) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented) setPauseOpen(true);
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        if (codeOpen) { rememberedCodeOpen = false; setCodeOpenState(false); }
+        else setPauseOpen(true);
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tutorialOpen, pauseOpen]);
+  }, [tutorialOpen, pauseOpen, codeOpen, hintOpen]);
   const [taskOpen, setTaskOpenState] = useState(() => rememberedTaskOpen);
   function setTaskOpen(open: boolean) {
     rememberedTaskOpen = open;
@@ -112,25 +142,12 @@ export default function LevelScreen({
   }
 
   return (
-    <main className="relative isolate flex flex-1 flex-col text-ink lg:h-dvh lg:overflow-hidden">
+    <main className={`relative isolate flex flex-1 flex-col text-ink lg:h-dvh lg:overflow-hidden ${level === 12 ? "freeroam-workspace" : ""} ${codeOpen ? "code-dock-open" : ""} ${side ? "code-has-tools" : ""}`}>
       <LevelBackground className="absolute inset-0 -z-10 h-full w-full" />
-      {process.env.NODE_ENV === "development" && (onDevSkip || onDevBack || devBackHref) && (
-        <div className="fixed top-2 right-2 z-[60] flex gap-2">
-        {devBackHref && !onDevBack ? <Link href={devBackHref} onClick={event => {
-          setTutorialOpen(false);
-          if (`${window.location.pathname}${window.location.search}` === devBackHref) { event.preventDefault(); router.refresh(); }
-        }} className="rounded-lg border border-forest/30 bg-cream-light px-3 py-1.5 text-xs font-bold text-forest shadow-sm hover:bg-sage-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">← Dev: Zurück</Link> :
-          <button type="button" disabled={!onDevBack} onClick={() => { setTutorialOpen(false); onDevBack?.(); }} className="rounded-lg border border-forest/30 bg-cream-light px-3 py-1.5 text-xs font-bold text-forest shadow-sm hover:bg-sage-light disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">← Dev: Zurück</button>}
-        {onDevSkip && <button
-          type="button"
-          onClick={() => { setTutorialOpen(false); onDevSkip(); }}
-          title="Aktuelles Teillevel überspringen"
-          className="rounded-lg border border-forest/30 bg-cream-light px-3 py-1.5 text-xs font-bold text-forest shadow-sm hover:bg-sage-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-        >
-          Dev: Weiter →
-        </button>}
-        </div>
-      )}
+      {process.env.NODE_ENV === "development" && devIndex >= 0 && <div className="fixed top-2 right-2 z-[60] flex gap-2">
+        <button type="button" disabled={devIndex===0} onClick={()=>jumpDev(-1)} className="rounded-lg border border-forest/30 bg-cream-light px-3 py-1.5 text-xs font-bold text-forest disabled:opacity-40">← Dev: Zurück</button>
+        <button type="button" disabled={devIndex===DEV_PARTS.length-1} onClick={()=>jumpDev(1)} className="rounded-lg border border-forest/30 bg-cream-light px-3 py-1.5 text-xs font-bold text-forest disabled:opacity-40">Dev: Weiter →</button>
+      </div>}
 
       {/* Topbar */}
       <header className="relative flex min-h-[max(64px,calc(120*var(--u)))] shrink-0 items-center rounded-b-(--lvl-radius) bg-bar px-[max(16px,calc(35*var(--u)))] shadow-[0_10px_30px_-18px_rgba(20,20,20,0.4)]">
@@ -188,25 +205,28 @@ export default function LevelScreen({
       </aside>}
 
       {/* Hilfe / Code */}
-      <div className="mx-4 mt-4 flex gap-3 lg:absolute lg:right-[calc(96*var(--u))] lg:top-[max(84px,calc(200*var(--u)))] lg:m-0 lg:flex-col lg:gap-[calc(24*var(--u))]">
+      <div className="level-help-tools mx-4 mt-4 flex gap-3 lg:absolute lg:right-[calc(96*var(--u))] lg:top-[max(84px,calc(200*var(--u)))] lg:m-0 lg:flex-col lg:gap-[calc(24*var(--u))]">
         <button
           type="button"
-          aria-label="Hilfe: Einführung erneut anzeigen"
-          onClick={() => setTutorialOpen(true)}
-          disabled={tutorialSteps.length === 0}
+          aria-label="Hinweise anzeigen"
+          onClick={() => setHintOpen(true)}
           className={`${squareButton} h-(--lvl-side-h) flex-1 disabled:cursor-not-allowed disabled:opacity-50 lg:w-(--lvl-side-w) lg:flex-none`}
         >
           <CircleHelp aria-hidden="true" strokeWidth={1.5} className="size-(--lvl-side-icon)" />
         </button>
-        <button
+        {pseudocodeEnabled && <button
           type="button"
           aria-label="Code anzeigen"
-          disabled
+          aria-expanded={codeOpen}
+          aria-controls="pseudocode-panel"
+          onClick={() => setCodeOpen(value => !value)}
           className={`${squareButton} h-(--lvl-side-h) flex-1 lg:w-(--lvl-side-w) lg:flex-none`}
         >
           <Code aria-hidden="true" strokeWidth={1.5} className="size-(--lvl-side-icon)" />
-        </button>
+        </button>}
       </div>
+
+      {codeOpen && <PseudocodePanel events={codeEvents} onClose={() => setCodeOpen(false)} />}
 
       {/* Aktionen */}
       <div className="mx-4 my-5 flex justify-center gap-[max(12px,calc(38*var(--u)))] lg:absolute lg:inset-x-0 lg:bottom-[calc(42*var(--u))] lg:m-0">
@@ -228,13 +248,15 @@ export default function LevelScreen({
         </button>}
       </div>
 
+      {hintOpen && <HintDialog hints={hintsFor(tutorialAudioId)} onClose={() => setHintOpen(false)} onTutorial={tutorialSteps.length ? () => { setHintOpen(false); setTutorialOpen(true); } : undefined} />}
       <TutorialDialog
         steps={tutorialSteps}
+        audioId={tutorialAudioId}
         open={tutorialOpen}
         onClose={() => setTutorialOpen(false)}
       />
       <PauseMenu level={level} open={pauseOpen} onClose={closePause} />
-      <LevelToast />
+      <LevelToast level={level} onContinue={onLevelContinue} />
     </main>
   );
 }

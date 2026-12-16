@@ -16,6 +16,7 @@ let context: AudioContext | undefined;
 let master: GainNode | undefined;
 let music: { element: HTMLAudioElement; gain: GainNode } | undefined;
 let musicOn = false;
+let narrationActive = false;
 let pauseTimer: number | undefined;
 
 const volume = () => getSettings().volume / 100;
@@ -94,7 +95,7 @@ export function setMusic(on: boolean) {
   window.clearTimeout(pauseTimer);
   if (on) {
     void track.element.play().catch(() => { /* blocked until the next gesture */ });
-    level.exponentialRampToValueAtTime(MUSIC_LEVEL, now + 1.5);
+    level.exponentialRampToValueAtTime(narrationActive ? MUSIC_LEVEL * 0.2 : MUSIC_LEVEL, now + 1.5);
   } else {
     level.exponentialRampToValueAtTime(0.0001, now + 0.8);
     pauseTimer = window.setTimeout(() => { if (!musicOn) track.element.pause(); }, 900);
@@ -111,4 +112,12 @@ export function suspendAudio(hidden: boolean) {
     if (context.state === "suspended") void context.resume();
     if (musicOn) void music?.element.play().catch(() => {});
   }
+}
+
+/** Keep the mentor intelligible and restore music on pause, end or dialog close. */
+export function setNarrationActive(active: boolean) {
+  narrationActive = active;
+  if (!music || !context || !musicOn) return;
+  music.gain.gain.cancelScheduledValues(context.currentTime);
+  music.gain.gain.setTargetAtTime(active ? MUSIC_LEVEL * 0.2 : MUSIC_LEVEL, context.currentTime, 0.12);
 }

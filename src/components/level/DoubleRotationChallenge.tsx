@@ -1,10 +1,13 @@
 "use client";
+import { saveSubmission } from "@/lib/reviews";
 
-import { useState } from "react";
+import { codeRotation, codeAttach } from "@/lib/pseudocode";
+
+import { useId, useState } from "react";
 import { explainTree, findImbalance, isSearchTree, type TreeNode } from "@/lib/search-tree";
 import { type BranchSide, type LeftRotation, type RotationDirection } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
-import { completeLevel, noteMistake } from "@/lib/progress";
+import { completeLevel } from "@/lib/progress";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import RotationScene from "./RotationScene";
@@ -56,14 +59,6 @@ function tutorialSteps(kind: DoubleRotationKind, round: number, k: Knick) {
   ];
 }
 
-function progressMessage(rotations: Step[], k: Knick, info: Info): string {
-  const [first, second] = rotations;
-  if (second) return "Die zweite Rotation ist eingerastet. Prüfe die Balancefaktoren und bestätige.";
-  if (isStraightening(first, k, info)) return `Der Knick ist begradigt! Katze ${k.grandchild}, ${k.child} und ${k.top} liegen jetzt auf einer Linie nach ${info.lean}. Jetzt fehlt noch Schritt 2: Ziehe Katze ${k.grandchild} nach ${word(info.second)} oben, Katze ${k.top} ist der Drehpunkt.`;
-  if (isSingleRotation(first, k, info)) return `Schau auf die Balancefaktoren: Katze ${k.child} steht jetzt oben, aber der Baum kippt nun nach ${info.other}. Eine einfache ${rotationName(info.second)} schiebt den Knick nur auf die andere Seite. Mit „Rückgängig“ kannst du neu ansetzen und zuerst den Knick begradigen.`;
-  return "Die Rotation ist eingerastet. Prüfe die Balancefaktoren. Du hast noch eine Rotation, mit „Rückgängig“ kannst du neu ansetzen.";
-}
-
 export default function DoubleRotationChallenge({ kind, initialRound = 0 }: { kind: DoubleRotationKind; initialRound?: number }) {
   const exercises = useTutorialExercises();
   const rounds = kind === "left-right" ? exercises.leftRightRotationRounds : exercises.rightLeftRotationRounds;
@@ -71,7 +66,7 @@ export default function DoubleRotationChallenge({ kind, initialRound = 0 }: { ki
   const [nextLevel, setNextLevel] = useState(false);
   function next() {
     if (round < rounds.length - 1) setRound(value => value + 1);
-    else { completeLevel(kind === "left-right" ? 9 : 10); setNextLevel(true); }
+    else { if (completeLevel(kind === "left-right" ? 9 : 10)) setNextLevel(true); }
   }
   if (nextLevel) return kind === "left-right" ? <DoubleRotationChallenge kind="right-left" /> : <ChaosTreeChallenge />;
   return <DoubleRotationRound key={round} kind={kind} initialTree={rounds[round]} round={round} onNext={next} onPrevious={() => setRound(value => value - 1)} />;
@@ -80,8 +75,10 @@ export default function DoubleRotationChallenge({ kind, initialRound = 0 }: { ki
 function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: { kind: DoubleRotationKind; initialTree: TreeNode; round: number; onNext: () => void; onPrevious: () => void }) {
   const info = kindInfo(kind);
   const k = knickOf(initialTree, kind);
+  const decorationKey = useId();
   const [state, setState] = useState<Snapshot>({ tree: initialTree, rotations: [], placements: [] });
   const [history, setHistory] = useState<Snapshot[]>([]);
+  const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<number>();
   const [result, setResult] = useState<"editing" | "error">("editing");
   const [message, setMessage] = useState(round === 0
@@ -93,24 +90,26 @@ function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: {
     if (state.rotations.length >= 2 || state.shelf) return;
     remember();
     const rotations = [...state.rotations, { direction: plan.direction, pivot: plan.pivot, lifted: plan.lifted }];
+    codeRotation(info.level, { ...plan, direction: plan.direction }, state.tree);
     setSelected(plan.lifted);
     setState({ ...state, tree: plan.tree, shelf: plan.shelf, slot: plan.shelf ? { parent: plan.pivot, side: plan.direction === "left" ? "right" : "left" } : undefined, rotations });
     setResult("editing");
     setMessage(plan.shelf
       ? `Katze ${plan.lifted} ist aufgestiegen. Ihr bisheriger ${plan.direction === "left" ? "linker" : "rechter"} Ast ab Katze ${plan.shelf.value} wartet auf der Ablage. Setze ihn an einem freien Platz ein.`
-      : progressMessage(rotations, k, info));
+      : "Rotation ausgeführt. Du kannst einen weiteren Schritt ausführen oder den Versuch bestätigen.");
   }
   function attach(tree: TreeNode, parent: number, side: BranchSide) {
     if (!state.slot) return;
     remember();
+    codeAttach(info.level, state.shelf?.value, parent, side);
     setSelected(state.shelf?.value);
     setState({ tree, rotations: state.rotations, placements: [...state.placements, { expected: state.slot.parent, expectedSide: state.slot.side, actual: parent, side }] });
     setResult("editing");
-    setMessage(`Der ganze Ast wurde ${sideName(side)} an Katze ${parent} eingesetzt. ${progressMessage(state.rotations, k, info)}`);
+    setMessage(`Der ganze Ast wurde ${sideName(side)} an Katze ${parent} eingesetzt. Mit „Bestätigen“ speicherst du deinen Versuch.`);
   }
-  function fail(text: string) { noteMistake(info.level); setResult("error"); setMessage(text); }
+  function fail(text: string) { saveSubmission(info.level,`rotation-${round}`,[{tree:state.tree,title:`Baum ${round+1}`,why:text,shelf:state.shelf,showBalance:true}]); onNext(); }
   function confirm() {
-    if (state.shelf || state.rotations.length === 0) return;
+    if (state.shelf || state.rotations.length === 0) return fail(state.shelf ? `Der Ast ab Katze ${state.shelf.value} wurde noch nicht eingesetzt.` : "Es wurde keine Rotation ausgeführt.");
     const misplaced = state.placements.find(p => p.actual !== p.expected || p.side !== p.expectedSide);
     if (misplaced) return fail(`Der Ast wurde ${sideName(misplaced.side)} an Katze ${misplaced.actual} eingesetzt. Er gehört ${sideName(misplaced.expectedSide)} an Katze ${misplaced.expected}, den Drehpunkt dieser Rotation: Dort ist durch die Drehung genau ein Platz frei geworden. ${explainTree(state.tree) ?? "Auch wenn Zahlen an mehreren Stellen passen, müssen die Verbindungen der Rotation erhalten bleiben."} Mit „Rückgängig“ kannst du die Platzierung korrigieren.`);
     if (nodeFacts(state.tree).length !== nodeFacts(initialTree).length || !isSearchTree(state.tree))
@@ -123,19 +122,19 @@ function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: {
       if (isStraightening(first, k, info) && state.rotations.length === 1) return fail(`Der Knick ist begradigt, aber Katze ${k.top} ist noch unausgeglichen: ${bf}. Führe jetzt noch Schritt 2 aus: Ziehe Katze ${k.grandchild} nach ${word(info.second)} oben.`);
       return fail(`Katze ${imbalance.value} ist noch unausgeglichen: ${bf}. Mache die Rotationen rückgängig. Bei der ${info.title} drehst du zuerst ${word(info.first)} an Katze ${k.child}, dann ${word(info.second)} an Katze ${k.top}.`);
     }
-    onNext();
+    saveSubmission(info.level,`rotation-${round}`,[]); onNext();
   }
 
   const straightened = isStraightening(state.rotations[0], k, info);
   const status = state.shelf ? "Ast auf der Ablage wieder einsetzen"
     : state.rotations.length === 0 ? `Knick im ${info.branch} Ast begradigen`
       : straightened && state.rotations.length === 1 ? `Jetzt nach ${word(info.second)} drehen` : "Balancefaktoren prüfen und bestätigen";
-  const stepDone = (index: number) => index === 0 ? straightened : straightened && state.rotations[1]?.direction === info.second && state.rotations[1].pivot === k.top;
+  const stepDone = (index: number) => state.rotations.length > index;
   const show = (value: number) => round === 0 ? ` ${value}` : "";
 
-  return <LevelScreen level={info.level} title={info.title} tutorialSteps={tutorialSteps(kind, round, k)} showTutorialInitially={round === 0} wideWorkspace
+  return <LevelScreen pseudocodeEnabled level={info.level} title={info.title} tutorialAudioId={`${info.level}.${round + 1}` as import("@/lib/tutorial-audio").TutorialAudioId} tutorialSteps={tutorialSteps(kind, round, k)} showTutorialInitially={round === 0} wideWorkspace
     devBackHref={info.back} onDevBack={round > 0 ? onPrevious : undefined} onDevSkip={onNext} onConfirm={confirm}
-    confirmDisabled={!!state.shelf || state.rotations.length === 0}
+    confirmDisabled={busy}
     undoDisabled={!history.length} onUndo={() => {
       if (!history.length) return;
       setState(history[history.length - 1]); setHistory(previous => previous.slice(0, -1)); setResult("editing");
@@ -157,7 +156,7 @@ function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: {
       <TreeProgress current={round + 1} total={3} />
       <ol className="w-full space-y-1 text-left text-[0.9em]" aria-label={status}>
         {[0, 1].map(index => <li key={index} className={`flex items-center gap-2 rounded-[max(10px,calc(14*var(--u)))] px-2 py-1 ${stepDone(index) ? "bg-[#dfe8d0]" : "bg-[#f0e6dc]"}`}>
-          <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[0.75em] font-bold ${stepDone(index) ? "bg-forest text-cream-light" : "border-2 border-forest/40 text-forest"}`}>{stepDone(index) ? "✓" : index + 1}</span>
+          <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[0.75em] font-bold ${stepDone(index) ? "bg-forest text-cream-light" : "border-2 border-forest/40 text-forest"}`}>{index + 1}</span>
           <span>{index === 0
             ? <><strong>{rotationName(info.first)}</strong> · Drehpunkt: {info.childAdj} Kind{show(k.child)}</>
             : <><strong>{rotationName(info.second)}</strong> · Drehpunkt: oberste Katze{show(k.top)}</>}</span>
@@ -168,7 +167,7 @@ function DoubleRotationRound({ kind, initialTree, round, onNext, onPrevious }: {
     side={<ShelfPanel empty={!state.shelf} />}
   >
     <div className="challenge-workspace">
-      <div className="challenge-tree"><RotationScene direction="both" docked key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={false} rotationDisabled={state.rotations.length >= 2} onRotate={rotate} onAttach={attach} onMessage={setMessage} /></div>
+      <div className="challenge-tree"><RotationScene decorationKey={decorationKey} onBusyChange={setBusy} direction="both" docked key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={false} rotationDisabled={state.rotations.length >= 2} onRotate={rotate} onAttach={attach} onMessage={setMessage} /></div>
     </div>
   </LevelScreen>;
 }

@@ -2,7 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 import { createStore } from "./store";
+import { clearReviews, getReviews } from "./reviews";
+import type { ReviewCase } from "@/components/level/ErrorReview";
 import { LEVEL_COUNT } from "./levels";
+import { resetCode, recordCode } from "./pseudocode";
 import { playSound } from "./audio";
 import { CHALLENGES, EMPTY_ATTEMPT, challengePassed, type Attempt, type Tool } from "./challenges";
 
@@ -18,11 +21,11 @@ export function useProgress(): Progress {
 }
 
 // ── The current attempt (in memory only: a new attempt starts clean) ──
-export type LevelResult = { level: number; earned: 1 | 2; passed: boolean };
+export type LevelResult = { level: number; earned: 1 | 2; passed: boolean; errors?: ReviewCase[]; failed?: boolean };
 let attempt: Attempt = EMPTY_ATTEMPT;
 let active = false;
 let toast: LevelResult | undefined;
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
+export function dismissLevelResult() { toast = undefined; emit(); }
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach(listener => listener());
 function subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
@@ -32,7 +35,7 @@ export function useAttempt(level: number): Attempt {
   const current = useSyncExternalStore(subscribe, () => attempt, () => EMPTY_ATTEMPT);
   return current.level === level ? current : EMPTY_ATTEMPT;
 }
-/** The level that was just finished, for a few seconds. */
+/** The level that was just finished, until its result screen is continued. */
 export function useLevelToast(): LevelResult | undefined {
   return useSyncExternalStore(subscribe, () => toast, () => undefined);
 }
@@ -46,6 +49,8 @@ function change(level: number, update: (current: Attempt) => Partial<Attempt>) {
 /** Called whenever a level screen shows: a different level than before starts a new attempt. */
 export function enterLevel(level: number) {
   if (active && attempt.level === level) return;
+  resetCode(level);
+  clearReviews(level);
   active = true;
   attempt = { ...EMPTY_ATTEMPT, level };
   emit();
@@ -54,16 +59,26 @@ export function enterLevel(level: number) {
 export function leaveLevel() { active = false; }
 
 export function noteMistake(level: number) {
+  recordCode(level, "Prüfung: noch nicht richtig", ["Ergebnis ← falsch", "Fehler wird für die Auswertung berücksichtigt"], "check");
   change(level, current => ({ mistakes: current.mistakes + 1 }));
   playSound("error");
 }
-export function noteUndo(level: number) { change(level, current => ({ undos: current.undos + 1 })); }
+export function noteUndo(level: number) { recordCode(level, "Rückgängig", ["Zustand ← vorheriger gespeicherter Zustand", "// Baum, Ablage und Auswahl werden entsprechend der Aufgabe wiederhergestellt."], "event"); change(level, current => ({ undos: current.undos + 1 })); }
 export function noteSwap(level: number) { change(level, current => ({ swaps: current.swaps + 1 })); }
 export function noteTool(level: number, tool: Tool) {
   change(level, current => current.tools.includes(tool) ? {} : { tools: [...current.tools, tool] });
 }
 
 export function completeLevel(level: number) {
+  const errors = getReviews(level);
+  const series = [1,4,5,6,7,8,9,10,11].includes(level);
+  recordCode(level,"Level auswerten",[...(series ? ["prüfe alle gespeicherten Versuche", `AnzahlFehler ← ${errors.length}`, `AnzahlFehler = 0 → ${errors.length===0?"wahr":"falsch"}`] : ["Die aktuelle Aufgabenprüfung wurde bestanden"]),errors.length ? "Zeige Losescreen und gesammelte Fehlerauswertung" : "Vergib Abschlussstern und prüfe die Zusatzchallenge"],"check");
+  if (errors.length) {
+    noteMistake(level);
+    toast = { level, earned: 1, passed: false, failed: true, errors };
+    emit();
+    return false;
+  }
   const current = attempt.level === level ? attempt : { ...EMPTY_ATTEMPT, level };
   const passed = challengePassed(CHALLENGES[level], current);
   const earned: 1 | 2 = passed ? 2 : 1;
@@ -72,11 +87,10 @@ export function completeLevel(level: number) {
   if (saved.stars[level] !== best) store.set({ ...saved, stars: { ...saved.stars, [level]: best } });
   // Replaying the level ("wiederholen") starts the counters anew; tools used in Freies Spiel stay.
   attempt = { ...EMPTY_ATTEMPT, level, tools: current.tools };
-  toast = { level, earned, passed };
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast = undefined; emit(); }, 4500);
+  toast = { level, earned, passed, errors: getReviews(level) };
   emit();
   playSound("complete");
+  return true;
 }
 
 export function resetProgress() { store.set({ stars: {} }); attempt = EMPTY_ATTEMPT; emit(); }

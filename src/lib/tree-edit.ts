@@ -43,7 +43,7 @@ export function spotBounds(tree: TreeNode, parent: number, side: BranchSide): { 
   let above: number | undefined, below: number | undefined;
   let current: TreeNode | undefined = tree;
   while (current) {
-    const goLeft = current.value === parent ? side === "left" : parent < current.value;
+    const goLeft: boolean = current.value === parent ? side === "left" : parent < current.value;
     if (goLeft) below = current.value; else above = current.value;
     if (current.value === parent) break;
     current = goLeft ? current.left : current.right;

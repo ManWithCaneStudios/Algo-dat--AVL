@@ -1,10 +1,12 @@
 "use client";
+import { saveSubmission } from "@/lib/reviews";
+import { recordCode, codeVisit, codeSwap, codeRotation, codeAttach } from "@/lib/pseudocode";
 
-import { useEffect, useRef, useState } from "react";
+import { useId, useEffect, useRef, useState } from "react";
 import { findImbalance, isSearchTree, swapTreeValues, traceSearch, type TreeNode } from "@/lib/search-tree";
-import { type BranchSide, type LeftRotation } from "@/lib/rotation";
+import { liftLeftChild, liftRightChild, attachBranch, type BranchSide, type LeftRotation } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
-import { completeLevel, noteMistake, noteSwap } from "@/lib/progress";
+import { completeLevel, noteSwap } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
@@ -32,15 +34,28 @@ const swapSteps = (target: number) => [
   `Klicke danach auf „Suchen“. Gelöst ist die Aufgabe, wenn Katze ${target} gefunden wird und die Ordnung im ganzen Baum stimmt. Mit „Rückgängig“ nimmst du einen Tausch zurück.`,
 ];
 
-export default function ChaosTreeChallenge() {
+export default function ChaosTreeChallenge({ initialPhase = "rotate" }: { initialPhase?: "rotate" | "swap" }) {
   const { chaosChallenge } = useTutorialExercises();
+  const decorationKey = useId();
   const target = chaosChallenge.target;
-  const [phase, setPhase] = useState<Phase>("rotate");
-  const [state, setState] = useState<Snapshot>({ tree: chaosChallenge.tree, rotations: 0 });
+  const [phase, setPhase] = useState<Phase>(initialPhase);
+  const [state, setState] = useState<Snapshot>(()=>{
+    let tree=chaosChallenge.tree;
+    if(initialPhase==="swap")for(let i=0;i<2;i++){
+      const imbalance=findImbalance(tree);if(!imbalance)break;
+      const pivot=nodeFacts(tree).find(f=>f.node.value===imbalance.value)!.node;
+      const left=imbalance.leftHeight>imbalance.rightHeight;
+      const child=left?pivot.left:pivot.right;
+      const plan=child&&(left?liftLeftChild:liftRightChild)(tree,child.value);if(!plan)break;
+      tree=plan.shelf?attachBranch(plan.tree,plan.pivot,left?"left":"right",plan.shelf):plan.tree;
+    }
+    return {tree,rotations:0};
+  });
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [swapHistory, setSwapHistory] = useState<TreeNode[]>([]);
   const [selected, setSelected] = useState<number>();
   const [path, setPath] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState(false);
   const [scene, setScene] = useState(0);
@@ -51,6 +66,7 @@ export default function ChaosTreeChallenge() {
   useEffect(() => () => window.clearInterval(timer.current), []);
 
   function runSearch(tree: TreeNode, done: (found: boolean, path: number[]) => void) {
+    recordCode(11, "Suche starten", [`Ziel ← ${target}`, "aktuell ← Wurzel"]);
     const result = traceSearch(tree, target);
     let index = 0;
     window.clearInterval(timer.current);
@@ -59,11 +75,13 @@ export default function ChaosTreeChallenge() {
     timer.current = window.setInterval(() => {
       if (index < result.path.length) {
         const value = result.path[index];
+        codeVisit(11, value, target);
         setPath(result.path.slice(0, ++index));
         setMessage(value === target ? `Katze ${target} erreicht!` : `${target} ist ${target < value ? "kleiner" : "größer"} als ${value}. Die Suche geht nach ${target < value ? "links" : "rechts"}.`);
       } else {
         window.clearInterval(timer.current);
         setSearching(false);
+        if (!result.found) recordCode(11, "Suche ohne Treffer", ["aktuell ← LEER", "gib NICHT GEFUNDEN zurück"], "compare");
         done(result.found, result.path);
       }
     }, 650);
@@ -73,6 +91,7 @@ export default function ChaosTreeChallenge() {
   function rotate(plan: LeftRotation) {
     if (state.rotations >= 2 || state.shelf) return;
     setHistory(previous => [...previous, state]);
+    codeRotation(11, { ...plan, direction: plan.direction }, state.tree);
     setSelected(plan.lifted); setError(false);
     setState({ ...state, tree: plan.tree, shelf: plan.shelf, slot: plan.shelf ? { parent: plan.pivot, side: plan.direction === "left" ? "right" : "left" } : undefined, rotations: state.rotations + 1 });
     setMessage(plan.shelf
@@ -82,23 +101,19 @@ export default function ChaosTreeChallenge() {
   function attach(tree: TreeNode, parent: number, side: BranchSide) {
     if (!state.slot) return;
     setHistory(previous => [...previous, state]);
+    codeAttach(11, state.shelf?.value, parent, side);
     setSelected(state.shelf?.value); setError(false);
     const wrong = parent !== state.slot.parent || side !== state.slot.side;
     setState({ tree, rotations: state.rotations, misplaced: wrong ? { parent, side, expected: state.slot.parent, expectedSide: state.slot.side } : state.misplaced });
     setMessage(`Der ganze Ast wurde ${sideName(side)} an Katze ${parent} eingesetzt. Prüfe die Balancefaktoren und klicke auf „Suchen“.`);
   }
   function checkBalance() {
-    if (state.shelf) return;
-    const fail = (text: string) => { noteMistake(11); setError(true); setMessage(text); };
-    if (state.misplaced) {
-      const m = state.misplaced;
-      return fail(`Der Ast wurde ${sideName(m.side)} an Katze ${m.parent} eingesetzt. Bei einer Rotation gehört er ${sideName(m.expectedSide)} an den Drehpunkt, Katze ${m.expected}: Dort ist genau ein Platz frei geworden. Das gilt immer, egal welche Zahlen auf dem Ast stehen. Mit „Rückgängig“ kannst du ihn umsetzen.`);
-    }
-    const imbalance = findImbalance(state.tree);
-    if (imbalance) {
-      const bf = imbalance.rightHeight - imbalance.leftHeight;
-      return fail(`Der Kratzbaum ist noch nicht sicher: Katze ${imbalance.value} hat BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${bf > 0 ? "+" : ""}${bf}. ${state.rotations === 0 ? "Gleiche ihn zuerst mit einer Rotation aus." : "Mache die Rotation mit „Rückgängig“ rückgängig und wähle den passenden Drehpunkt."}`);
-    }
+    const imbalance=findImbalance(state.tree);
+    const issues:string[]=[];
+    if(state.shelf)issues.push(`Der Ast ab Katze ${state.shelf.value} liegt noch auf der Ablage.`);
+    if(state.misplaced)issues.push(`Der Ast gehört ${sideName(state.misplaced.expectedSide)} an Katze ${state.misplaced.expected}, den Drehpunkt der Rotation.`);
+    if(imbalance)issues.push(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${imbalance.rightHeight-imbalance.leftHeight}.`);
+    saveSubmission(11,"balance",issues.length?[{tree:state.tree,title:"Kratzbaum ausgleichen",why:issues.join(" "),shelf:state.shelf,showBalance:true}]:[]);
     setPhase("search"); setScene(value => value + 1);
     runSearch(state.tree, (found, searched) => {
       setError(true);
@@ -113,6 +128,7 @@ export default function ChaosTreeChallenge() {
   const canSwap = phase === "swap" && !searching;
   function swap(first: number, second: number) {
     if (!canSwap || first === second) return;
+    codeSwap(11, first, second);
     noteSwap(11);
     setSwapHistory(previous => [...previous, tree]);
     setState({ ...state, tree: swapTreeValues(tree, first, second) });
@@ -122,17 +138,11 @@ export default function ChaosTreeChallenge() {
   function searchAfterSwap() {
     setScene(value => value + 1);
     runSearch(tree, (found, searched) => {
-      if (found && isSearchTree(tree)) {
-        completeLevel(11);
-        setPhase("done");
-        setMessage(`Geschafft! Katze ${target} wurde gefunden. Jetzt ist der Kratzbaum ausgeglichen und ein Suchbaum, also ein gültiger AVL-Baum. Level 11 ist abgeschlossen.`);
-      } else {
-        noteMistake(11);
-        setError(true);
-        setMessage(found
-          ? `Katze ${target} gefunden! Aber an anderer Stelle ist die Suchbaumordnung noch verletzt. Prüfe den ganzen Baum und tausche weiter.`
-          : `Sackgasse bei Katze ${searched.at(-1)}: Katze ${target} wurde noch nicht gefunden. Tausche weiter und suche erneut.`);
-      }
+      const valid=found&&isSearchTree(tree);
+      const why=found ? "Die gesuchte Katze wurde gefunden, aber die Suchbaumordnung ist noch verletzt. Prüfe alle linken und rechten Teilbäume." : `Die Suche endet bei Katze ${searched.at(-1)} in einer Sackgasse. Falsch platzierte Katzen führen die Suche in die falsche Richtung.`;
+      saveSubmission(11,"swap",valid?[]:[{tree,title:"Suchbaumordnung wiederherstellen",why}]);
+      if(completeLevel(11)){setPhase("done");setMessage("Level 11 ist abgeschlossen.");}
+
     });
   }
 
@@ -141,8 +151,8 @@ export default function ChaosTreeChallenge() {
   const badges = Object.fromEntries(nodeFacts(tree).map(f => [f.node.value, `BF ${f.bf > 0 ? "+" : ""}${f.bf}`]));
   const balancedSearchFailed = phase === "search" && !searching;
 
-  return <LevelScreen key={inSwap ? "swap" : "rotate"} level={11} title="Der Chaos-Kratzbaum" tutorialSteps={inSwap ? swapSteps(target) : rotateSteps(target)} wideWorkspace
-    confirmLabel="Suchen" confirmDisabled={searching || phase === "done" || phase === "search" || (phase === "rotate" && !!state.shelf)}
+  return <LevelScreen onLevelContinue={phase === "done" ? () => setNextLevel(true) : undefined} pseudocodeEnabled key={inSwap ? "swap" : "rotate"} level={11} title="Der Chaos-Kratzbaum" tutorialAudioId={inSwap ? "11.swap" : "11.rotate"} tutorialSteps={inSwap ? swapSteps(target) : rotateSteps(target)} wideWorkspace
+    confirmLabel="Suchen" confirmDisabled={busy || searching || phase === "done" || phase === "search"}
     onConfirm={() => phase === "rotate" ? checkBalance() : phase === "swap" ? searchAfterSwap() : undefined}
     undoDisabled={searching || (phase === "rotate" ? !history.length : phase === "swap" ? !swapHistory.length : true)}
     onUndo={() => {
@@ -183,8 +193,8 @@ export default function ChaosTreeChallenge() {
     <div className="challenge-workspace">
       <div className="challenge-tree">
         {phase === "rotate"
-          ? <RotationScene direction="both" docked key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={false} rotationDisabled={state.rotations >= 2} onRotate={rotate} onAttach={attach} onMessage={setMessage} />
-          : <SearchTree key={scene} tree={tree} pathValues={path} nodeBadges={showBalance ? badges : undefined}
+          ? <RotationScene decorationKey={decorationKey} onBusyChange={setBusy} direction="both" docked key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={false} rotationDisabled={state.rotations >= 2} onRotate={rotate} onAttach={attach} onMessage={setMessage} />
+          : <SearchTree decorationKey={decorationKey} key={scene} tree={tree} pathValues={path} nodeBadges={showBalance ? badges : undefined}
             selectedValues={selected !== undefined ? [selected] : path.length ? [path[path.length - 1]] : []}
             interactionDisabled={!canSwap}
             onSwapNodes={canSwap ? swap : undefined}

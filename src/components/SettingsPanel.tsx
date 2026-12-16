@@ -155,6 +155,8 @@ export default function SettingsPanel({ compact = false, className = "" }: { com
           checked={settings.music} onChange={music => updateSettings({ music })} animate={ready} />
       </Section>
       <Section title="Tutorial">
+        <ToggleRow label="Sprachausgabe" description={compact ? undefined : "Die Mentorkatze liest ihre Erklärungen vor. Die Lautstärke gilt auch für die Stimme."}
+          checked={settings.voice} onChange={voice => updateSettings({ voice })} animate={ready} />
         <ToggleRow label="Balancefaktor anzeigen" description={compact ? undefined : "Der Balancefaktor wird ab Level 5 automatisch berechnet und angezeigt."}
           checked={settings.showBalance} onChange={showBalance => updateSettings({ showBalance })} animate={ready} />
         <ToggleRow label="Hinweise anzeigen" description={compact ? undefined : "Die Mentorkatze erklärt neue Aufgaben von selbst, und im Aufgaben-Panel stehen zusätzliche Tipps."}

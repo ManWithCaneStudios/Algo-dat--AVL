@@ -1,11 +1,15 @@
 "use client";
+import { saveSubmission } from "@/lib/reviews";
 
-import { useState } from "react";
+import { manualVisitLines, changedLinkLines } from "@/lib/pseudocode-steps";
+import { recordCode } from "@/lib/pseudocode";
+
+import { useId, useState } from "react";
 import type { TreeNode } from "@/lib/search-tree";
 import type { BranchSide } from "@/lib/rotation";
-import { changedCats, deleteKind, findNode, insertSpot, insertValue, liftOnlyChild, predecessorOf, replaceNode, replaceWithSuccessor, signed, spotBounds, subtreeValues, successorOf, unbalancedCats } from "@/lib/tree-edit";
-import { nodeFacts } from "@/lib/tutorial-exercises";
-import { completeLevel, noteMistake } from "@/lib/progress";
+import { changedCats, deleteKind, findNode, insertSpot, insertValue, replaceNode, replaceWithSuccessor, unbalancedCats } from "@/lib/tree-edit";
+import { attachBranch } from "@/lib/rotation";
+import { completeLevel } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
@@ -75,7 +79,7 @@ export default function TreeEditChallenge({ kind, initialStep = 0 }: { kind: Edi
   function next() {
     if (round < steps[step].length - 1) setRound(value => value + 1);
     else if (step < steps.length - 1) { setStep(value => value + 1); setRound(0); }
-    else { completeLevel(kind === "insert" ? 5 : 6); setNextLevel(true); }
+    else { if (completeLevel(kind === "insert" ? 5 : 6)) setNextLevel(true); }
   }
   const hasPrevious = round > 0 || step > 0;
   function previous() {
@@ -84,12 +88,13 @@ export default function TreeEditChallenge({ kind, initialStep = 0 }: { kind: Edi
   }
   if (nextLevel) return kind === "insert" ? <TreeEditChallenge kind="delete" /> : <LeftRotationChallenge />;
   return <EditRound key={`${step}-${round}`} kind={kind} step={step} round={round} count={steps[step].length} data={steps[step][round]}
-    onNext={next} onPrevious={hasPrevious ? previous : undefined} />;
+        onNext={next} onPrevious={hasPrevious ? previous : undefined} />;
 }
 
 function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kind: EditKind; step: number; round: number; count: number; data: Round; onNext: () => void; onPrevious?: () => void }) {
   const info = LEVELS[kind];
   const stepInfo = info.steps[step];
+  const decorationKey = useId();
   const { value } = data;
   const before = data.tree;
   const spot = insertSpot(before, value);
@@ -103,8 +108,8 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
 
   const { showBalance } = useSettings();
   function say(text: string, kindOfMessage: "info" | "error" | "success" = "info", lines: string[] = []) {
-    if (kindOfMessage === "error") noteMistake(info.level);
-    setMessage(text); setTone(kindOfMessage); setDetails(lines);
+    void kindOfMessage;
+    setMessage(text); setTone("info"); setDetails(lines);
   }
   function update(next: Snapshot) { setHistory(previous => [...previous, state]); setState(next); }
   // After a change the player either marks cats or is done.
@@ -113,128 +118,67 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
 
   // ── Insertion ──
   function followPath(cat: number) {
-    const expected = spot.path[state.path.length];
-    if (cat === expected) {
-      const path = [...state.path, cat];
-      const done = path.length === spot.path.length;
-      update({ ...state, path, mode: done ? "place" : "path" });
-      say(done ? `${value} ist ${value < cat ? "kleiner" : "größer"} als ${cat}, und ${side(spot.side)} von Katze ${cat} ist der Platz frei. Hier endet die Suche: Setze Katze ${value} dort ein.`
-        : `${value} ist ${value < cat ? "kleiner" : "größer"} als ${cat}: Die Suche geht nach ${value < cat ? "links" : "rechts"} weiter.`);
-    } else if (state.path.includes(cat)) say(`Katze ${cat} liegt schon auf deinem Weg. Wähle die nächste Katze darunter.`);
-    else if (!state.path.length) say(`Die Suche beginnt immer bei der Wurzel, der obersten Katze ${spot.path[0]}.`, "error");
-    else {
-      const last = state.path.at(-1)!;
-      say(`${value} ist ${value < last ? "kleiner" : "größer"} als ${last}. Als Nächstes kommt deshalb das ${value < last ? "linke" : "rechte"} Kind von Katze ${last}, nicht Katze ${cat}.`, "error");
-    }
+    const current=findNode(state.tree,cat);if(!current)return;
+    recordCode(info.level,"Einfügepfad auswählen",manualVisitLines(current,value,state.path.length===0,state.tree!.value,true),"compare");
+    const path=[...state.path,cat],next=current[value<cat?"left":"right"];
+    update({...state,path,mode:next?"path":"place"});
+    say(next?"Wähle die nächste Katze auf deinem Suchweg.":"Wähle jetzt den Einfügeplatz für die neue Katze.");
   }
   function insert(parent?: number, slotSide?: BranchSide) {
     if (state.mode !== "place" || !state.tree) return;
-    if (parent !== spot.parent || slotSide !== spot.side) {
-      const bounds = spotBounds(state.tree, parent!, slotSide!);
-      const reason = bounds.below !== undefined && value > bounds.below ? `Hier müsste die Zahl kleiner als ${bounds.below} sein, ${value} ist aber größer.`
-        : bounds.above !== undefined && value < bounds.above ? `Hier müsste die Zahl größer als ${bounds.above} sein, ${value} ist aber kleiner.` : "";
-      say(`Dieser Platz passt nicht. ${reason} Folge dem Suchpfad von der Wurzel: kleiner → links, größer → rechts.`, "error");
-      return;
-    }
-    update({ ...state, tree: insertValue(state.tree, value), mode: afterChange });
+    recordCode(info.level, `Katze ${value} einfügen`, [`neu ← Knoten(${value}, links = LEER, rechts = LEER)`, parent === undefined ? "Wurzel ← neu" : `Knoten(${parent}).${slotSide === "left" ? "links" : "rechts"} ← neu`, "Höhen und BF auf dem Vorfahrenpfad neu berechnen"], "change");
+    update({ ...state, tree: parent === undefined ? {value} : attachBranch(state.tree,parent,slotSide!,{value}), mode: afterChange });
     if (data.mark) say(`Katze ${value} sitzt ${side(slotSide)} an Katze ${parent}. Die Balancefaktoren sind neu berechnet. ${markTask}`);
-    else say(`Richtig! Katze ${value} sitzt ${side(slotSide)} an Katze ${parent}, genau am Ende des Suchpfads ${spot.path.join(" → ")}. Klicke auf „Weiter“.`, "success");
+    else say("Katze eingesetzt. Mit „Bestätigen“ speicherst du deinen Versuch.");
   }
 
   // ── Deletion ──
   function remove(cat: number) {
     if (state.mode !== "delete" || !state.tree) return;
-    if (cat !== value) { say(`Das ist Katze ${cat}. Ausziehen soll Katze ${value}.`, "error"); return; }
-    const target = findNode(state.tree, value)!;
+
+    const target = findNode(state.tree, cat)!;
     const kindOfDelete = deleteKind(target);
+    recordCode(info.level, `Katze ${cat} löschen`, [`k ← Knoten(${cat})`, kindOfDelete === "leaf" ? (state.tree.value===cat ? "Wurzel ← LEER" : "Ersetze k an seinem bisherigen Elternplatz durch LEER") : "Platz von k als Lücke markieren; Kindverbindungen für das Nachrücken behalten", "Transportbox ← k.wert", ...(kindOfDelete === "leaf" ? ["Höhen und BF der Vorfahren neu berechnen"] : [])], "change");
     if (kindOfDelete === "leaf") {
-      const tree = replaceNode(state.tree, value);
-      update({ ...state, tree, mode: afterChange, boxValue: value });
-      if (data.mark) say(`Katze ${value} ist ausgezogen. Weil sie keine Kinder hatte, bleibt ihr Platz einfach leer. Die Balancefaktoren sind neu berechnet. ${markTask}`);
-      else say(`Katze ${value} ist ausgezogen. Weil sie keine Kinder hatte, bleibt ihr Platz einfach leer.${unbalancedCats(tree).length ? "" : " Alle Balancefaktoren liegen weiter zwischen −1 und +1: Dieses Löschen bringt den Baum nicht aus dem Gleichgewicht."}`, "success");
+      const tree = replaceNode(state.tree, cat);
+      update({ ...state, tree, mode: afterChange, boxValue: cat });
+      if (data.mark) say(`Katze ${cat} ist ausgezogen. Weil sie keine Kinder hatte, bleibt ihr Platz einfach leer. Die Balancefaktoren sind neu berechnet. ${markTask}`);
+      else say(`Katze ${cat} ist ausgezogen. Weil sie keine Kinder hatte, bleibt ihr Platz einfach leer.${unbalancedCats(tree).length ? "" : " Alle Balancefaktoren liegen weiter zwischen −1 und +1: Dieses Löschen bringt den Baum nicht aus dem Gleichgewicht."}`, "info");
       return;
     }
-    update({ ...state, gap: value, mode: "fill", boxValue: value });
-    say(kindOfDelete === "one" ? `Katze ${value} ist ausgezogen, aber ihr Kind hängt noch an ihrem leeren Platz. Welche Katze rückt nach?`
-      : `Katze ${value} ist ausgezogen und hat zwei Kinder hinterlassen. Welche Katze rückt auf den leeren Platz nach?`);
+    update({ ...state, gap: cat, mode: "fill", boxValue: cat });
+    say(kindOfDelete === "one" ? `Katze ${cat} ist ausgezogen, aber ihr Kind hängt noch an ihrem leeren Platz. Welche Katze rückt nach?`
+      : `Katze ${cat} ist ausgezogen und hat zwei Kinder hinterlassen. Welche Katze rückt auf den leeren Platz nach?`);
   }
   function fill(cat: number) {
-    if (state.mode !== "fill" || state.gap === undefined || !state.tree) return;
-    const target = findNode(state.tree, state.gap)!;
-    if (deleteKind(target) === "one") {
-      const child = (target.left ?? target.right)!;
-      if (cat !== child.value) {
-        say(subtreeValues(child).includes(cat) ? `Katze ${cat} sitzt weiter unten im Ast. Nachrücken kann nur das direkte Kind, Katze ${child.value}: Es bringt seinen ganzen Ast mit.`
-          : `Katze ${cat} gehört nicht zum Ast unter dem leeren Platz. Nachrücken kann nur das Kind der ausgezogenen Katze.`, "error");
-        return;
-      }
-      update({ ...state, tree: liftOnlyChild(state.tree, state.gap), gap: undefined, mode: afterChange });
-      const moved = `Katze ${cat} ist mitsamt ihrem Ast nachgerückt. Die Suchbaumordnung bleibt erhalten, denn der ganze Ast lag schon auf der richtigen Seite.`;
-      say(data.mark ? `${moved} ${markTask}` : moved, data.mark ? "info" : "success");
-      return;
-    }
-    const successor = successorOf(target)!, predecessor = predecessorOf(target)!;
-    if (cat !== successor) {
-      say(cat === predecessor ? `Katze ${cat} ist der Vorgänger, die größte Katze im linken Teilbaum. Er würde auch passen, gesucht ist hier aber der Nachfolger: die kleinste Katze im rechten Teilbaum.`
-        : subtreeValues(target.right).includes(cat) ? `Katze ${cat} ist nicht die kleinste Katze im rechten Teilbaum. Gehe vom leeren Platz einmal nach rechts und dann so weit wie möglich nach links.`
-          : subtreeValues(target.left).includes(cat) ? `Katze ${cat} kommt aus dem linken Teilbaum. Auf dem leeren Platz säße sie über größeren Katzen links von ihr. Gesucht ist der Nachfolger: die kleinste Katze im rechten Teilbaum.`
-            : `Katze ${cat} gehört nicht zu den Ästen unter dem leeren Platz.`, "error");
-      return;
-    }
-    const result = replaceWithSuccessor(state.tree, state.gap);
-    update({ ...state, tree: result.tree, gap: undefined, mode: afterChange });
-    const moved = `Katze ${successor} ist als Nachfolger auf den leeren Platz gerückt${result.movedUp !== undefined ? `, und ihr rechtes Kind ${result.movedUp} ist an ihre alte Stelle nachgerückt` : ""}. Sie ist größer als alle Katzen links und kleiner als alle anderen rechts.`;
-    say(data.mark ? `${moved} ${markTask}` : moved, data.mark ? "info" : "success");
+    if(state.mode!=="fill"||state.gap===undefined||!state.tree||cat===state.gap)return;
+    const chosen=findNode(state.tree,cat);if(!chosen)return;
+    let without:TreeNode|undefined;
+    if(chosen.left&&chosen.right)without=replaceWithSuccessor(state.tree,cat).tree;
+    else without=replaceNode(state.tree,cat,chosen.left??chosen.right);
+    const gapNode=findNode(without,state.gap);if(!gapNode||!without)return;
+    const tree=replaceNode(without,state.gap,{...gapNode,value:cat});
+    recordCode(info.level,"Katze nachrücken lassen",[`gewählt ← Knoten(${cat})`, `Lücke ← Platz der entfernten Katze ${state.gap}`, "Löse gewählt am bisherigen Platz; seine übrigen Kinder bleiben im Baum", ...changedLinkLines(state.tree,tree)],"change");
+    update({...state,tree,gap:undefined,mode:afterChange});say(data.mark?markTask:"Katze nachgerückt. Mit „Bestätigen“ speicherst du deinen Versuch.");
   }
 
   // ── Marking ──
   function toggleMark(cat: number) {
-    if (kind === "insert" && data.mark === "changed" && cat === value) { say("Die neue Katze hatte vorher noch keinen Balancefaktor. Sie zählt deshalb nicht mit."); return; }
+    recordCode(info.level, "Katze markieren / abwählen", [`Auswahl.umschalten(${cat})`]);
     update({ ...state, marked: state.marked.includes(cat) ? state.marked.filter(item => item !== cat) : [...state.marked, cat] });
   }
-  function checkMarks() {
-    const bfNow = new Map(nodeFacts(state.tree!).map(f => [f.node.value, f.bf]));
-    const bfBefore = new Map(before ? nodeFacts(before).map(f => [f.node.value, f.bf]) : []);
-    const changed = changedCats(before, state.tree);
-    const expected = data.mark === "changed" ? changed.map(c => c.value) : unbalancedCats(state.tree).map(c => c.value);
-    const missing = expected.filter(cat => !state.marked.includes(cat));
-    const extra = state.marked.filter(cat => !expected.includes(cat));
-    const describe = (cat: number) => {
-      const change = changed.find(c => c.value === cat);
-      if (data.mark === "unbalanced") return `Katze ${cat}: BF ${signed(bfNow.get(cat)!)} liegt außerhalb von −1 bis +1.`;
-      if (!change) return "";
-      return change.previous === cat ? `Katze ${cat}: vorher BF ${signed(change.before)}, jetzt ${signed(change.after)}.`
-        : `Katze ${cat} sitzt jetzt auf dem Platz von Katze ${change.previous}: dort war BF ${signed(change.before)}, jetzt ${signed(change.after)}.`;
-    };
-    if (missing.length || extra.length) {
-      say("Noch nicht ganz richtig:", "error", [
-        ...missing.map(cat => `Nicht markiert · ${describe(cat)}`),
-        ...extra.map(cat => data.mark === "changed" ? `Zu Unrecht markiert · Katze ${cat}: BF ${signed(bfNow.get(cat)!)}, unverändert.` : `Zu Unrecht markiert · Katze ${cat}: BF ${signed(bfNow.get(cat)!)} ist zulässig.`),
-      ]);
-      return;
-    }
-    update({ ...state, mode: "done" });
-    if (data.mark === "unbalanced") {
-      const unbalanced = unbalancedCats(state.tree);
-      const reachesRoot = unbalanced.some(cat => cat.value === state.tree!.value);
-      const lines = unbalanced.map(cat => `Katze ${cat.value}: BF ${signed(cat.bf)}${bfBefore.has(cat.value) ? ` (vorher ${signed(bfBefore.get(cat.value)!)})` : ""}`);
-      say(kind === "insert"
-        ? `Richtig! ${unbalanced.length > 1 ? "Gleich mehrere Katzen verletzen" : `Katze ${unbalanced[0].value} verletzt`} jetzt die AVL-Regel. ${reachesRoot ? "Eine Änderung ganz unten im Baum kann sich bis hinauf zur Wurzel auswirken." : "Eine einzige neue Katze reicht dafür schon."}`
-        : `Richtig! Vorher war Katze ${unbalanced[0].value} mit BF ${signed(bfBefore.get(unbalanced[0].value)!)} schon an der Grenze. Das gelöschte Blatt hat sie endgültig aus dem Gleichgewicht gebracht.`, "success", lines);
-      return;
-    }
-    const lines = changed.map(c => c.previous === c.value ? `Katze ${c.value}: ${signed(c.before)} → ${signed(c.after)}` : `Platz von Katze ${c.previous}, jetzt Katze ${c.value}: ${signed(c.before)} → ${signed(c.after)}`);
-    if (kind === "insert") {
-      const ancestors = spot.path;
-      const stopsEarly = changed.length < ancestors.length;
-      say(`Richtig! Verändert haben sich nur Katzen auf dem Weg von der neuen Katze zur Wurzel.${stopsEarly ? " Weiter oben blieb die Höhe des Teilbaums gleich, deshalb ändert sich dort nichts mehr." : " Hier hat das Einfügen bis zur Wurzel gewirkt."}`, "success", lines);
-    } else say(step === 2 ? "Richtig! Beim Löschen mit zwei Kindern werden Teilbäume umgehängt, und viele Balancefaktoren ändern sich gleichzeitig. Hier ist die Gefahr einer Unwucht am größten."
-      : "Richtig! Auch wenn nur ein Kind nachrückt, können sich mehrere Balancefaktoren auf einmal ändern.", "success", lines);
-  }
-
   function confirm() {
-    if (state.mode === "done") onNext();
-    else if (state.mode === "mark") checkMarks();
+    let expected:TreeNode|undefined;
+    if(kind==="insert")expected=insertValue(before,value);
+    else if(before){const target=findNode(before,value)!;expected=target.left&&target.right?replaceWithSuccessor(before,value).tree:replaceNode(before,value,target.left??target.right);}
+    const equal=(a:TreeNode|undefined,b:TreeNode|undefined):boolean=>!a||!b?a===b:a.value===b.value&&equal(a.left,b.left)&&equal(a.right,b.right);
+    const issues:string[]=[];
+    if(!equal(state.tree,expected)||state.gap!==undefined)issues.push(kind==="insert"?`Katze ${value} wurde nicht am Ende ihres Suchpfads eingefügt. Richtig ist der freie ${side(spot.side)} Platz an Katze ${spot.parent}.`:`Katze ${value} sollte gelöscht werden. Bei einem Kind rückt das Kind mit seinem Ast nach; bei zwei Kindern der kleinste Wert im rechten Teilbaum.`);
+    if(data.followPath&&(state.path.length!==spot.path.length||state.path.some((v,i)=>v!==spot.path[i])))issues.push(`Dein Suchpfad: ${state.path.join(" → ")||"leer"}. Richtig ist ${spot.path.join(" → ")}: kleinere Werte führen nach links, größere nach rechts.`);
+    const changed=changedCats(before,expected),wanted=data.mark==="changed"?changed.map(c=>c.value):unbalancedCats(expected).map(c=>c.value);
+    if(data.mark){for(const cat of wanted.filter(v=>!state.marked.includes(v))){const c=changed.find(c=>c.value===cat);issues.push(data.mark==="changed"?`Katze ${cat} fehlt: BF vorher ${c?.before}, danach ${c?.after}.`:`Katze ${cat} fehlt: Ihr BF liegt außerhalb von −1 bis +1.`);}for(const cat of state.marked.filter(v=>!wanted.includes(v)))issues.push(`Katze ${cat} wurde zu Unrecht markiert.`);}
+    saveSubmission(info.level,`edit-${step}-${round}`,issues.length?[{tree:state.tree,title:`${info.title} · Teil ${step+1}, Baum ${round+1}`,why:issues.join(" "),selected:state.marked,values:[...new Set([...wanted,...state.marked])],showBalance:!!data.mark,correct:data.mark?`Zu markieren: ${wanted.join(", ")||"keine Katze"}`:undefined}]:[]);
+    onNext();
   }
   function clickCat(cat: number) {
     if (state.mode === "path") followPath(cat);
@@ -253,8 +197,8 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
     ? ["kleiner → links, größer → rechts. Die neue Katze sitzt dort, wo die Suche nach ihr endet.", "BF = Höhe rechts − Höhe links. Zulässig sind −1, 0 und +1.", "Ein BF unter −1 oder über +1 verletzt die AVL-Regel."][step]
     : ["Ohne Kinder bleibt der Platz einfach leer.", "Mit einem Kind rückt das Kind samt seinem ganzen Ast nach.", "Mit zwei Kindern rückt der Nachfolger nach: die kleinste Katze im rechten Teilbaum."][step];
 
-  return <LevelScreen level={info.level} title={info.title} tutorialSteps={[...stepInfo.steps]} showTutorialInitially={round === 0} wideWorkspace
-    confirmLabel={state.mode === "done" ? "Weiter" : "Bestätigen"} onConfirm={confirm} confirmDisabled={state.mode !== "done" && state.mode !== "mark"}
+  return <LevelScreen pseudocodeEnabled level={info.level} title={info.title} tutorialAudioId={`${info.level}.${step + 1}` as import("@/lib/tutorial-audio").TutorialAudioId} tutorialSteps={[...stepInfo.steps]} showTutorialInitially={round === 0} wideWorkspace
+    confirmLabel="Bestätigen" onConfirm={confirm} confirmDisabled={false}
     undoDisabled={!history.length} onUndo={() => {
       if (!history.length) return;
       setState(history[history.length - 1]); setHistory(previous => previous.slice(0, -1));
@@ -290,7 +234,7 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
   >
     <div className="challenge-workspace">
       <div className="challenge-tree">
-        <EditTreeScene key={history.length} docked tree={state.tree} mode={state.mode} gap={state.gap} badges={showBadges && showBalance}
+        <EditTreeScene decorationKey={decorationKey} key={history.length} docked tree={state.tree} mode={state.mode} gap={state.gap} badges={showBadges && showBalance}
           basket={kind === "insert" ? state.mode === "path" || state.mode === "place" ? value : null : undefined}
           showBox={kind === "delete"} boxValue={state.boxValue}
           pathValues={state.mode === "path" || state.mode === "place" ? state.path : []} markedValues={state.marked}

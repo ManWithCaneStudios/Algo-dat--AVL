@@ -12,14 +12,17 @@ import LeftRightRotationChallenge from "@/components/level/LeftRightRotationChal
 import RightLeftRotationChallenge from "@/components/level/RightLeftRotationChallenge";
 import ChaosTreeChallenge from "@/components/level/ChaosTreeChallenge";
 import InsertChallenge from "@/components/level/InsertChallenge";
+import FreeroamChallenge from "@/components/level/FreeroamChallenge";
 import DeleteChallenge from "@/components/level/DeleteChallenge";
 
 type Query = Promise<Record<string, string | string[] | undefined>>;
 async function TutorialStart({ searchParams }: { searchParams: Query }) {
   const query = await searchParams;
   const part = process.env.NODE_ENV === "development" ? query.part : undefined;
-  const challenge = part === "1.2" ? <FindErrorChallenge /> : part === "1.3" ? <SearchPathChallenge /> : part === "2" ? <RepairSearchChallenge /> : part === "3" ? <TreeCategoryChallenge /> : part === "4.3" ? <BalanceFactorChallenge initialRound={2} /> : part === "5.3" ? <InsertChallenge initialStep={2} /> : part === "6.3" ? <DeleteChallenge initialStep={2} /> : part === "7.3" ? <LeftRotationChallenge initialRound={2} /> : part === "8.3" ? <RightRotationChallenge initialRound={2} /> : part === "9.3" ? <LeftRightRotationChallenge initialRound={2} /> : part === "10.3" ? <RightLeftRotationChallenge initialRound={2} /> : part === "11" ? <ChaosTreeChallenge /> : <SearchTreeChallenge />;
-  return <TutorialSession key={String(part ?? "1.1")}>{challenge}</TutorialSession>;
+  const level=String(part??"1.1").split(".")[0];
+  const step=Math.max(0,Number(String(part).split(".")[1]??1)-1);
+  const challenge = part==="1.2" ? <FindErrorChallenge/> : part==="1.3" ? <SearchPathChallenge/> : level==="2" ? <RepairSearchChallenge/> : level==="3" ? <TreeCategoryChallenge/> : level==="4" ? <BalanceFactorChallenge initialRound={Math.min(2,step)}/> : level==="5" ? <InsertChallenge initialStep={Math.min(2,step)}/> : level==="6" ? <DeleteChallenge initialStep={Math.min(2,step)}/> : level==="7" ? <LeftRotationChallenge initialRound={Math.min(2,step)}/> : level==="8" ? <RightRotationChallenge initialRound={Math.min(2,step)}/> : level==="9" ? <LeftRightRotationChallenge initialRound={Math.min(2,step)}/> : level==="10" ? <RightLeftRotationChallenge initialRound={Math.min(2,step)}/> : level==="11" ? <ChaosTreeChallenge initialPhase={part==="11.swap"?"swap":"rotate"}/> : level==="12" ? <FreeroamChallenge/> : <SearchTreeChallenge/>;
+  return <TutorialSession key={`${String(part ?? "1.1")}-${String(query.jump ?? "")}`}>{challenge}</TutorialSession>;
 }
 export default function TutorialPage({ searchParams }: { searchParams: Query }) {
   return <Suspense fallback={<p className="m-auto p-8">Kratzbäume werden vorbereitet …</p>}><TutorialStart searchParams={searchParams} /></Suspense>;

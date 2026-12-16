@@ -1,10 +1,12 @@
 "use client";
+import { saveSubmission } from "@/lib/reviews";
 
-import { useState } from "react";
+import { codeRotation, codeAttach } from "@/lib/pseudocode";
+
+import { useId, useState } from "react";
 import { explainTree, findImbalance, isSearchTree, type TreeNode } from "@/lib/search-tree";
 import { type LeftRotation, type BranchSide, type RotationDirection } from "@/lib/rotation";
-import { nodeFacts } from "@/lib/tutorial-exercises";
-import { completeLevel, noteMistake } from "@/lib/progress";
+import { completeLevel } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
@@ -45,17 +47,19 @@ export default function RotationChallenge({ direction = "left", initialRound = 0
   const [nextLevel, setNextLevel] = useState(false);
   function next() {
     if (round < rotationRounds.length - 1) setRound(value => value + 1);
-    else { completeLevel(direction === "left" ? 7 : 8); setNextLevel(true); }
+    else { if (completeLevel(direction === "left" ? 7 : 8)) setNextLevel(true); }
   }
   if (nextLevel) return direction === "left" ? <RotationChallenge direction="right" /> : <LeftRightRotationChallenge />;
   return <RotationRound direction={direction} key={round} initialTree={rotationRounds[round]} round={round} onNext={next} onPrevious={() => setRound(value => value - 1)} />;
 }
 
 function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { direction: RotationDirection; initialTree: TreeNode; round: number; onNext: () => void; onPrevious: () => void }) {
+  const decorationKey = useId();
   const info = rotationInfo(direction);
   const steps = tutorialSteps(direction, round);
   const [state, setState] = useState<Snapshot>({ tree: initialTree, moves: 0 });
   const [history, setHistory] = useState<Snapshot[]>([]);
+  const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<number>();
   const [result, setResult] = useState<"editing" | "error" | "success">("editing");
   const { showBalance } = useSettings();
@@ -63,6 +67,7 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
   function rotate(plan: LeftRotation) {
     if (state.moves >= 1 || state.shelf || result === "success") return;
     setHistory(previous => [...previous, state]);
+    codeRotation(info.level, { ...plan, direction: direction }, state.tree);
     setSelected(plan.lifted);
     setState({ tree: plan.tree, shelf: plan.shelf, slotParent: plan.pivot, moves: state.moves + 1, placements: state.placements });
     setResult("editing");
@@ -70,31 +75,23 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
       : `Die Rotation ist eingerastet. Katze ${plan.lifted} steht nun über Katze ${plan.pivot}. Prüfe die Balancefaktoren und bestätige.`);
   }
   function attach(tree: TreeNode, parent: number, side: BranchSide) {
+    codeAttach(info.level, state.shelf?.value, parent, side);
     setSelected(state.shelf?.value);
     setHistory(previous => [...previous, state]);
     setState({ tree, moves: state.moves, placements: [...(state.placements ?? []), { expected: state.slotParent!, actual: parent, side }] }); setResult("editing");
     setMessage(`Der ganze Ast wurde ${side === "left" ? "links" : "rechts"} an Katze ${parent} eingesetzt. Prüfe jetzt die gesamte Rotation mit „Bestätigen“.`);
   }
   function confirm() {
-    if (state.shelf || state.moves === 0) return;
-    const misplaced = state.placements?.find(placement => placement.actual !== placement.expected || placement.side !== info.attachSide);
-    if (misplaced) {
-      noteMistake(info.level);
-      setResult("error");
-      setMessage(`Der Ast wurde ${misplaced.side === "left" ? "links" : "rechts"} an Katze ${misplaced.actual} eingesetzt. Bei dieser ${info.title} gehört der bisherige ${direction === "left" ? "linke" : "rechte"} Teilbaum der aufsteigenden Katze ${info.attachName} an den früheren Elternknoten ${misplaced.expected}. ${explainTree(state.tree) ?? "Auch wenn Zahlen an mehreren Stellen passen, müssen die Verbindungen der Rotation erhalten bleiben."} Mit „Rückgängig“ kannst du die Platzierung korrigieren.`);
-      return;
-    }
-    if (nodeFacts(state.tree).length !== nodeFacts(initialTree).length || !isSearchTree(state.tree)) {
-      noteMistake(info.level); setResult("error"); setMessage(`Die Suchbaumordnung stimmt noch nicht oder ein Ast fehlt. ${explainTree(state.tree) ?? ""} Prüfe die Verbindungen und nutze gegebenenfalls „Rückgängig“.`); return;
-    }
-    const imbalance = findImbalance(state.tree);
-    if (imbalance) {
-      noteMistake(info.level); setResult("error"); setMessage(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${imbalance.rightHeight - imbalance.leftHeight}. Mache die Rotation rückgängig und wähle für deinen neuen Versuch den passenden Drehpunkt.`); return;
-    }
-    onNext();
+    const issues: string[]=[];
+    if(state.shelf)issues.push(`Der Ast ab Katze ${state.shelf.value} liegt noch auf der Ablage.`);
+    if(!state.moves)issues.push("Es wurde keine Rotation ausgeführt.");
+    for(const p of state.placements??[])if(p.actual!==p.expected||p.side!==info.attachSide)issues.push(`Der Ast wurde an Katze ${p.actual} eingesetzt. Er gehört ${info.attachName} an den früheren Drehpunkt ${p.expected}.`);
+    if(!isSearchTree(state.tree))issues.push(explainTree(state.tree)!);
+    const imbalance=findImbalance(state.tree);if(imbalance)issues.push(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${imbalance.rightHeight-imbalance.leftHeight}.`);
+    saveSubmission(info.level,`rotation-${round}`,issues.length?[{tree:state.tree,title:`Baum ${round+1}`,why:issues.join(" "),shelf:state.shelf,showBalance:true}]:[]);onNext();
   }
-  return <LevelScreen level={info.level} title={info.title} tutorialSteps={steps} showTutorialInitially={round === 0} wideWorkspace
-    devBackHref={info.back} onDevBack={round > 0 ? onPrevious : undefined} onDevSkip={onNext} onConfirm={confirm} confirmDisabled={!!state.shelf || state.moves === 0 || result === "success"}
+  return <LevelScreen pseudocodeEnabled level={info.level} title={info.title} tutorialAudioId={`${info.level}.${round + 1}` as import("@/lib/tutorial-audio").TutorialAudioId} tutorialSteps={steps} showTutorialInitially={round === 0} wideWorkspace
+    devBackHref={info.back} onDevBack={round > 0 ? onPrevious : undefined} onDevSkip={onNext} onConfirm={confirm} confirmDisabled={busy}
     undoDisabled={!history.length} onUndo={() => {
       if (!history.length) return;
       setState(history[history.length - 1]); setHistory(previous => previous.slice(0, -1)); setResult("editing");
@@ -119,7 +116,7 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
     side={<ShelfPanel empty={!state.shelf} />}
   >
     <div className="challenge-workspace">
-      <div className="challenge-tree"><RotationScene direction={direction} docked key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={result === "success"} rotationDisabled={state.moves >= 1} onRotate={rotate} onAttach={attach} onMessage={setMessage} /></div>
+      <div className="challenge-tree"><RotationScene decorationKey={decorationKey} onBusyChange={setBusy} direction={direction} docked key={history.length} tree={state.tree} shelf={state.shelf} selectedValue={selected} locked={result === "success"} rotationDisabled={state.moves >= 1} onRotate={rotate} onAttach={attach} onMessage={setMessage} /></div>
     </div>
   </LevelScreen>;
 }

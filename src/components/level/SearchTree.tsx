@@ -1,12 +1,17 @@
 "use client";
+import TreeDecorations from "./TreeDecorations";
+import TreePost from "./TreePost";
 
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { TreeNode } from "@/lib/search-tree";
-import catFront from "../../../public/assets/cat-front.png";
+import { treeHeight, type TreeNode } from "@/lib/search-tree";
+import { catSprite, catTagOffset, catSpriteOffset, catErrorRing } from "@/lib/cat-appearance";
 
 type PositionedNode = { node: TreeNode; x: number; y: number; parent?: { x: number; y: number; value: number } };
 
 type SearchTreeProps = {
+  naturalSize?: boolean;
+  geometry?: "search" | "edit" | "rotation";
+  decorationKey?: string;
   tree: TreeNode;
   onSelectNode?: (value: number) => void;
   selectedValue?: number;
@@ -97,7 +102,7 @@ function LiquidFill({ width, height, active, delay = 0, duration = 325, radius =
   </g>;
 }
 
-export default function SearchTree({ tree, onSelectNode, selectedValue, selectedValues, pathValues = [], onSwapNodes, interactionDisabled = false, errorValues = [], nodeBadges, nodePopover }: SearchTreeProps) {
+export default function SearchTree({ naturalSize = false, geometry = "search", decorationKey, tree, onSelectNode, selectedValue, selectedValues, pathValues = [], onSwapNodes, interactionDisabled = false, errorValues = [], nodeBadges, nodePopover }: SearchTreeProps) {
   const patternId = useId().replaceAll(":", "");
   const svgRef = useRef<SVGSVGElement>(null);
   const [clicked, setClicked] = useState<{ tree: TreeNode; externalValue: number | undefined; value: number }>();
@@ -119,16 +124,36 @@ export default function SearchTree({ tree, onSelectNode, selectedValue, selected
     if (node.left) layout(node.left, x - spread, y + 155, spread / 2, { x, y, value: node.value });
     if (node.right) layout(node.right, x + spread, y + 155, spread / 2, { x, y, value: node.value });
   }
-  layout(tree, 400, 145, 205);
+  if(geometry==="edit"){
+    let column=0;
+    function visit(node:TreeNode,depth:number){if(node.left)visit(node.left,depth+1);nodes.push({node,x:56+column++*112,y:150+depth*150});if(node.right)visit(node.right,depth+1);}
+    visit(tree,0);
+  }else if(geometry==="rotation"){
+    function visit(node:TreeNode,x:number,y:number,spread:number,parent?:PositionedNode["parent"]){nodes.push({node,x,y,parent});const next=Math.max(60,spread/2);if(node.left)visit(node.left,x-spread,y+150,next,{x,y,value:node.value});if(node.right)visit(node.right,x+spread,y+150,next,{x,y,value:node.value});}
+    visit(tree,400,140,185);
+  }else layout(tree,400,145,205);
+  if(geometry==="edit")for(const p of nodes)for(const child of [p.node.left,p.node.right]){const q=child&&nodes.find(n=>n.node.value===child.value);if(q)q.parent={x:p.x,y:p.y,value:p.node.value};}
+
+  const root=nodes.find(p=>p.node===tree)!;
   const bottom = Math.max(...nodes.map(n => n.y)) + 65;
+  const badgePositions=new Map<number,{x:number;y:number}>();
+  const occupied=nodes.flatMap(p=>[{x:p.x-60,y:p.y-142,w:120,h:145},{x:p.x-64,y:p.y,w:128,h:19}]);
+  const hits=(a:{x:number;y:number;w:number;h:number},b:{x:number;y:number;w:number;h:number})=>a.x<b.x+b.w+4&&a.x+a.w+4>b.x&&a.y<b.y+b.h+4&&a.y+a.h+4>b.y;
+  for(const p of nodes){
+    if(!nodeBadges?.[p.node.value])continue;
+    const candidates=[22,52,84,112].flatMap(dy=>[0,-90,90,-160,160].map(dx=>({x:p.x+dx-60,y:p.y+dy,w:120,h:24})));
+    const label=candidates.find(a=>!occupied.some(b=>hits(a,b)))??{x:p.x-60,y:bottom+40+badgePositions.size*32,w:120,h:24};
+    badgePositions.set(p.node.value,{x:label.x+60,y:label.y});occupied.push(label);
+  }
   const leftmost = Math.min(...nodes.map(node => node.x));
   const rightmost = Math.max(...nodes.map(node => node.x));
-  const viewLeft = Math.min(0, leftmost - 76);
-  const viewRight = Math.max(800, rightmost + 76);
+  const viewLeft = Math.min(0, leftmost - 76, ...[...badgePositions.values()].map(p=>p.x-72));
+  const viewRight = Math.max(800, rightmost + 76, ...[...badgePositions.values()].map(p=>p.x+72));
   const baseLeft = Math.min(70, leftmost - 16);
   const baseRight = Math.max(730, rightmost + 16);
+  const contentBottom=Math.max(bottom+20,...[...badgePositions.values()].map(p=>p.y+36));
   return (<>
-    <svg ref={svgRef} viewBox={`${viewLeft} 0 ${viewRight - viewLeft} ${bottom + 20}`} role="group" aria-label="Kratzbaum mit nummerierten Katzen" className="challenge-tree-image">
+    <svg ref={svgRef} viewBox={`${viewLeft} 0 ${viewRight - viewLeft} ${contentBottom}`} role="group" aria-label="Kratzbaum mit nummerierten Katzen" className="challenge-tree-image" style={naturalSize ? {position:"relative",width:viewRight-viewLeft,height:contentBottom,maxWidth:"none",display:"block"} : undefined}>
       <title>Prüfe die Zahlen im gesamten linken und rechten Teilbaum.</title>
       <desc>{nodes.map(({ node }) => `Katze ${node.value}: links ${node.left?.value ?? "leer"}, rechts ${node.right?.value ?? "leer"}`).join(". ")}</desc>
       <defs>
@@ -143,13 +168,9 @@ export default function SearchTree({ tree, onSelectNode, selectedValue, selected
           <feComposite in2="expanded" operator="in" result="outline" />
           <feMerge><feMergeNode in="glow" /><feMergeNode in="glow" /><feMergeNode in="outline" /></feMerge>
         </filter>
-        <pattern id={patternId} width="24" height="13" patternUnits="userSpaceOnUse">
-          <rect width="24" height="13" fill="#e7bc8e" />
-          <path d="M0 4 Q12 14 24 4" fill="none" stroke="#c7986b" strokeWidth="1.3" />
-        </pattern>
       </defs>
       <g stroke="#44372c" strokeWidth="2">
-        <rect x="388" y="145" width="24" height={bottom - 145} fill={`url(#${patternId})`} />
+        <TreePost x={root.x-12} y={root.y} width="24" height={bottom-root.y} />
         {nodes.filter(n => n.parent).map(({ node, x, y, parent }, i) => {
           const direction = x < parent!.x ? -1 : 1;
           const attachment = Math.min(42, Math.abs(x - parent!.x) * 0.2);
@@ -163,11 +184,11 @@ export default function SearchTree({ tree, onSelectNode, selectedValue, selected
           const visited = pathValues.some((value, index) => value === parent!.value && pathValues[index + 1] === node.value);
           const length = Number(Math.hypot(dx, dy).toFixed(6));
           return <g key={i} transform={`translate(${startX} ${startY}) rotate(${angle})`}>
-            <rect x="-11" y="0" width="22" height={length} fill={`url(#${patternId})`} />
+            <TreePost x="-11" y="0" width="22" height={length} />
             <g transform="translate(-10 1)"><LiquidFill width={20} height={length - 2} active={visited} /></g>
           </g>;
         })}
-        {nodes.filter(n => !n.node.left && !n.node.right).map(({ x, y }) => <rect key={x} x={x - 12} y={y} width="24" height={bottom - y} fill={`url(#${patternId})`} />)}
+        {nodes.filter(n => !n.node.left && !n.node.right).map(({ x, y }) => <TreePost key={x} x={x - 12} y={y} width="24" height={bottom - y} />)}
         <rect x={baseLeft} y={bottom} width={baseRight - baseLeft} height="17" rx="8" fill="#e7bc8e" />
         {nodes.map(({ node, x, y, parent }) => {
           const visited = pathValues.includes(node.value);
@@ -177,6 +198,7 @@ export default function SearchTree({ tree, onSelectNode, selectedValue, selected
           </g>;
         })}
       </g>
+      <TreeDecorations sessionKey={decorationKey ?? patternId} fixedSeats nodes={nodes} base={{left:baseLeft,right:baseRight,y:bottom}} bounds={{left:viewLeft,right:viewRight}} seatHalfWidth={64} badgeWidth={nodeBadges?120:0}  />
       {nodes.map(({ node, x, y }) => (
         <g key={node.value}
           role="button"
@@ -238,10 +260,10 @@ export default function SearchTree({ tree, onSelectNode, selectedValue, selected
           }}
         >
           <rect x={x - 60} y={y - 143} width="120" height="146" fill="transparent" />
-          <image className="tree-cat-outline" aria-hidden="true" pointerEvents="none" filter={`url(#${patternId}-selected)`} href={catFront.src} x={x - 56} y={y - 140} width="112" height="142" preserveAspectRatio="xMidYMax meet" />
-          <image className="tree-cat-sprite" href={catFront.src} x={x - 56} y={y - 140} width="112" height="142" preserveAspectRatio="xMidYMax meet" />
+          <image className="tree-cat-outline" aria-hidden="true" pointerEvents="none" filter={`url(#${patternId}-selected)`} transform={`translate(0 ${catSpriteOffset(treeHeight(node.right) - treeHeight(node.left))})`} href={catSprite(treeHeight(node.right) - treeHeight(node.left))} x={x - 56} y={y - 140} width="112" height="142" preserveAspectRatio="xMidYMax meet" />
+          <image className="tree-cat-sprite" transform={`translate(0 ${catSpriteOffset(treeHeight(node.right) - treeHeight(node.left))})`} href={catSprite(treeHeight(node.right) - treeHeight(node.left))} x={x - 56} y={y - 140} width="112" height="142" preserveAspectRatio="xMidYMax meet" />
           {/* The gold loop visibly connects the number tag to the scarf. */}
-          <circle className="tree-cat-pendant" cx={x - 2} cy={y - 45} r="14" fill="#fff8e9" stroke="#2f4a3b" strokeWidth="1.7" />
+          <g transform={`translate(0 ${catTagOffset(treeHeight(node.right) - treeHeight(node.left))})`}><circle className="tree-cat-pendant" cx={x - 2} cy={y - 45} r="14" fill="#fff8e9" stroke="#2f4a3b" strokeWidth="1.7" />
           <rect x={x - 4.5} y={y - 65} width="5" height="10" rx="2.5" fill="#e9b52b" stroke="#6b4618" strokeWidth="1.2" />
           <text
             x={x - 2} y={y - 44}
@@ -249,11 +271,15 @@ export default function SearchTree({ tree, onSelectNode, selectedValue, selected
             fontSize={String(node.value).length <= 2 ? 16 : String(node.value).length === 3 ? 13 : 10}
             fontWeight="800" fill="#263d31"
             style={{ fontVariantNumeric: "tabular-nums" }}
-          >{node.value}</text>
-          {errorValues.includes(node.value) && <circle cx={x + 43} cy={y - 122} r="7" fill="#b84d32" stroke="#fff8e9" strokeWidth="2" />}
+          >{node.value}</text></g>
+          {errorValues.includes(node.value) && <ellipse cx={x} cy={y + catErrorRing(treeHeight(node.right) - treeHeight(node.left)).cy} rx={catErrorRing(treeHeight(node.right) - treeHeight(node.left)).rx} ry={catErrorRing(treeHeight(node.right) - treeHeight(node.left)).ry} fill="#b84d32" fillOpacity=".07" stroke="#ad493b" strokeWidth="3" pointerEvents="none" />}
+          {errorValues.includes(node.value) && <circle cx={x + catErrorRing(treeHeight(node.right) - treeHeight(node.left)).rx * Math.SQRT1_2} cy={y + catErrorRing(treeHeight(node.right) - treeHeight(node.left)).cy - catErrorRing(treeHeight(node.right) - treeHeight(node.left)).ry * Math.SQRT1_2} r="7" fill="#b84d32" stroke="#fff8e9" strokeWidth="2" />}
           {nodeBadges?.[node.value] && <g pointerEvents="none">
-            <rect x={x - 60} y={y + 22} width="120" height="24" rx="8" fill="#faf6ec" stroke="#a7b6a1" />
-            <text x={x} y={y + 38} textAnchor="middle" fontSize="13" fontWeight="700" fill="#263d31">{nodeBadges[node.value]}</text>
+            {(badgePositions.get(node.value)!.x!==x||badgePositions.get(node.value)!.y!==y+22)&&<path d={`M${x} ${y+19} L${badgePositions.get(node.value)!.x} ${badgePositions.get(node.value)!.y}`} fill="none" stroke="#a7b6a1" strokeWidth="1" />}
+            <g transform={`translate(${badgePositions.get(node.value)!.x} ${badgePositions.get(node.value)!.y})`}>
+              <rect x={-60} width={120} height={24} rx={8} fill="#faf6ec" stroke="#a7b6a1" />
+              <text y={16} textAnchor="middle" fontSize={13} fontWeight={700} fill="#263d31">{nodeBadges[node.value]}</text>
+            </g>
           </g>}
         </g>
       ))}

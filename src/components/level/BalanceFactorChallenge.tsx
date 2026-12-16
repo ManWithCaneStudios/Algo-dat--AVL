@@ -1,9 +1,12 @@
 "use client";
+import { saveSubmission } from "@/lib/reviews";
+
+import { recordCode } from "@/lib/pseudocode";
 
 import { useState } from "react";
 import Link from "next/link";
 import { nodeFacts } from "@/lib/tutorial-exercises";
-import { completeLevel, noteMistake } from "@/lib/progress";
+import { completeLevel } from "@/lib/progress";
 import type { TreeNode } from "@/lib/search-tree";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
@@ -34,7 +37,7 @@ export default function BalanceFactorChallenge({ initialRound = 0 }: { initialRo
   if (complete) {
     const tree = balanceRounds[2].tree;
     const facts = nodeFacts(tree);
-    return <LevelScreen level={4} title="Balancefaktor" tutorialSteps={steps} showTutorialInitially={false} wideWorkspace
+    return <LevelScreen onLevelContinue={() => setNextLevel(true)} level={4} title="Balancefaktor" tutorialAudioId={"4"} tutorialSteps={steps} showTutorialInitially={false} wideWorkspace
       confirmDisabled undoDisabled onDevBack={() => setComplete(false)} onDevSkip={() => setNextLevel(true)}
       task={<TaskCard level={4} part={2}
         todo="Level 4 geschafft! Ab jetzt können die Höhen und Balancefaktoren automatisch angezeigt werden."
@@ -56,7 +59,7 @@ export default function BalanceFactorChallenge({ initialRound = 0 }: { initialRo
     </LevelScreen>;
   }
   return <BalanceRound key={round} round={round} tree={balanceRounds[round].tree} manualValues={balanceRounds[round].manualValues} onPrevious={() => setRound(value => value - 1)}
-    onNext={() => { if (round === 2) { completeLevel(4); setComplete(true); } else setRound(value => value + 1); }} />;
+    onNext={() => { if (round === 2) { if (completeLevel(4)) setComplete(true); } else setRound(value => value + 1); }} />;
 }
 
 function BalanceRound({ round, tree, manualValues, onNext, onPrevious }: { round: number; tree: TreeNode; manualValues: number[]; onNext: () => void; onPrevious: () => void }) {
@@ -77,6 +80,7 @@ function BalanceRound({ round, tree, manualValues, onNext, onPrevious }: { round
   function commit(nextEntry = entry) {
     if (state.selected === undefined || !nextEntry || !manual.has(state.selected)) return;
     if ([nextEntry.left, nextEntry.right, nextEntry.bf].some(value => value.trim() === "" || !Number.isInteger(Number(value))) || Number(nextEntry.left) < 0 || Number(nextEntry.right) < 0) return;
+    recordCode(4, `Rechnung für Katze ${state.selected} übernehmen`, [`eingabeLinks ← ${nextEntry.left}`, `eingabeRechts ← ${nextEntry.right}`, `eingabeBF ← ${nextEntry.bf}`, "// Deine Eingaben werden gespeichert, noch nicht als richtig bewertet."], "calculate");
     const entries = { ...state.entries, [state.selected]: { ...nextEntry, saved: true } };
     const finished = manualValues.every(value => entries[value].saved);
     update({ ...state, entries, selected: undefined, stage: finished ? "mark" : "calculate" });
@@ -86,7 +90,7 @@ function BalanceRound({ round, tree, manualValues, onNext, onPrevious }: { round
   function update(next: Snapshot) { setHistory(previous => [...previous, state]); setState(next); }
   function choose(value: number) {
     if (result !== "editing") return;
-    if (state.stage === "mark") { update({ ...state, marked: state.marked.includes(value) ? state.marked.filter(item => item !== value) : [...state.marked, value] }); return; }
+    if (state.stage === "mark") { recordCode(4, `Katze ${value} markieren / abwählen`, [`Auswahl.umschalten(${value})`]); update({ ...state, marked: state.marked.includes(value) ? state.marked.filter(item => item !== value) : [...state.marked, value] }); return; }
     const selectedFact = facts.find(f => f.node.value === value)!;
     if (!ready(selectedFact.node)) { setHint("Bearbeite zuerst die Kinder dieser Katze. Danach wird sie freigegeben."); return; }
     if (!manual.has(value)) { setHint(`Katze ${value} ist bereits vorbereitet: links ${state.entries[value].left}, rechts ${state.entries[value].right}, BF ${state.entries[value].bf}.`); return; }
@@ -110,8 +114,7 @@ function BalanceRound({ round, tree, manualValues, onNext, onPrevious }: { round
       if (state.marked.includes(f.node.value) !== unbalanced) errors.push({ value: f.node.value, message: unbalanced ? `Nicht markiert: BF ${f.bf} liegt außerhalb von −1 bis +1.` : `Zu Unrecht markiert: BF ${f.bf} ist zulässig.` });
     }
     setIssues(errors);
-    if (errors.length) { noteMistake(4); setResult("review"); }
-    else onNext();
+    saveSubmission(4, `balance-${round}`, errors.map(issue=>({tree,title:`Baum ${round+1} · Katze ${issue.value}`,why:issue.message,values:[issue.value],showBalance:true}))); onNext();
   }
   function changeField(field: "left" | "right" | "bf", value: string) {
     if (state.selected === undefined || !entry) return;
@@ -120,7 +123,7 @@ function BalanceRound({ round, tree, manualValues, onNext, onPrevious }: { round
     else update({ ...state, entries: { ...state.entries, [state.selected]: nextEntry } });
   }
 
-  return <LevelScreen level={4} title="Balancefaktor" tutorialSteps={steps} showTutorialInitially={round === 0} wideWorkspace
+  return <LevelScreen devPart={`4.${round+1}`} level={4} title="Balancefaktor" tutorialAudioId={"4"} tutorialSteps={steps} showTutorialInitially={round === 0} wideWorkspace
     confirmDisabled={state.stage !== "mark" || !allSaved || result !== "editing"} onConfirm={check}
     undoDisabled={!history.length}
     onUndo={() => { if (history.length) { setState(history[history.length - 1]); setHistory(previous => previous.slice(0, -1)); setResult("editing"); setHint(""); } }}
@@ -147,11 +150,7 @@ function BalanceRound({ round, tree, manualValues, onNext, onPrevious }: { round
     </>}
   >
     <div className="challenge-workspace">
-      {result === "review" ? <div className="challenge-result balance-review" role="status">
-        <h2 className="text-xl font-extrabold">Noch nicht ganz richtig</h2>
-        <ul className="space-y-2">{issues.map((issue, index) => <li key={index} className="rounded-xl bg-blush p-3 text-sm"><strong>Katze {issue.value}:</strong> {issue.message}</li>)}</ul>
-        <button className={button} onClick={() => { setResult("editing"); setState(previous => ({ ...previous, stage: "calculate", selected: issues[0]?.value })); }}>Eingaben korrigieren</button>
-      </div> : <div className="challenge-tree"><SearchTree tree={tree} onSelectNode={choose} interactionDisabled={result !== "editing"}
+      {<div className="challenge-tree"><SearchTree tree={tree} onSelectNode={choose} interactionDisabled={result !== "editing"}
         selectedValues={state.stage === "mark" ? state.marked : state.selected !== undefined ? [state.selected] : []}
         errorValues={[...new Set(issues.map(issue => issue.value))]}
         nodePopover={state.stage === "calculate" && result === "editing" && fact && entry && manual.has(fact.node.value) ? { value: fact.node.value, content:

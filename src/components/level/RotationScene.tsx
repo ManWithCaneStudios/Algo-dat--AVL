@@ -1,11 +1,13 @@
 "use client";
+import TreeDecorations from "./TreeDecorations";
+import TreePost from "./TreePost";
 
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { TreeNode } from "@/lib/search-tree";
 import { attachBranch, liftLeftChild, liftRightChild, type LeftRotation, type BranchSide, type RotationDirection } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
 import { useSettings } from "@/lib/settings";
-import catFront from "../../../public/assets/cat-front.png";
+import { catSprite, catTagOffset, catSpriteOffset } from "@/lib/cat-appearance";
 import { dockArea, useSceneDock } from "./sceneDock";
 
 type Point = { x: number; y: number };
@@ -33,10 +35,12 @@ function edges(tree: TreeNode | undefined): [number, number][] {
   return [...(tree.left ? [[tree.value, tree.left.value] as [number, number], ...edges(tree.left)] : []), ...(tree.right ? [[tree.value, tree.right.value] as [number, number], ...edges(tree.right)] : [])];
 }
 
-export default function RotationScene({ tree, shelf, selectedValue, locked, rotationDisabled = false, direction = "left", docked = false, onRotate, onAttach, onMessage }: {
+export default function RotationScene({ decorationKey, tree, shelf, selectedValue, locked, rotationDisabled = false, direction = "left", docked = false, onRotate, onAttach, onMessage, onBusyChange }: {
   tree: TreeNode; shelf?: TreeNode; selectedValue?: number; locked: boolean; rotationDisabled?: boolean; direction?: RotationDirection | "both";
   /** Die Ablage liegt in der Seitenleiste (`[data-dock="shelf"]`) statt rechts in der Szene. */
   docked?: boolean;
+  decorationKey?: string;
+  onBusyChange?: (busy: boolean) => void;
   onRotate: (plan: LeftRotation) => void; onAttach: (tree: TreeNode, parent: number, side: BranchSide) => void; onMessage: (message: string) => void;
 }) {
   const id = useId().replaceAll(":", "");
@@ -49,6 +53,8 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
   const [preview, setPreview] = useState<Preview>();
   const [progress, setProgress] = useState(0);
   const [settling, setSettling] = useState(false);
+  useEffect(() => { onBusyChange?.(settling || !!drag); }, [settling, drag, onBusyChange]);
+  useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
   const [selected, setSelected] = useState<number | undefined>(selectedValue);
   // "both" allows left and right rotations on the same tree (double rotations).
   const lift = direction === "left" ? liftRightChild : direction === "right" ? liftLeftChild
@@ -100,6 +106,9 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
     points.set(value, { ...original, x, y, scale });
   }
   const beforeEdges = [...edges(beforeTree), ...edges(beforeShelf)];
+  const mainPoints = [...new Set([...layout(beforeTree).keys(), ...layout(afterTree).keys()])].map(value => points.get(value)!);
+  const baseLeft = Math.min(65, ...mainPoints.map(p => p.x - 28));
+  const baseRight = Math.max(770, ...mainPoints.map(p => p.x + 28));
   const afterEdges = [...edges(afterTree), ...edges(afterShelf)];
   const edgeKeys = new Set([...beforeEdges, ...afterEdges].map(([a, b]) => `${a}:${b}`));
   const facts = new Map([...nodeFacts(tree), ...(shelf ? nodeFacts(shelf) : [])].map(f => [f.node.value, f]));
@@ -211,7 +220,6 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
 
   return <svg ref={svgRef} viewBox={`0 0 ${viewWidth} ${viewHeight}`} className="rotation-scene" role="group" aria-label={`Kratzbaum für ${direction === "left" ? "Linksrotation" : direction === "right" ? "Rechtsrotation" : "Doppelrotation"}`} data-preview-progress={progress.toFixed(3)}>
     <defs>
-      <pattern id={`${id}-rope`} width="22" height="14" patternUnits="userSpaceOnUse"><rect width="22" height="14" fill="#e7bc8e" /><path d="M0 3 Q11 13 22 3" fill="none" stroke="#c7986b" strokeWidth="1.2" /></pattern>
       <filter id={`${id}-glow`} x="-40%" y="-30%" width="180%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="4" floodColor="#e8b72e" /></filter>
     </defs>
     {!docked && <>
@@ -224,9 +232,9 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
         const p = points.get(value)!;
         const wasLeaf = nodeFacts(beforeTree).some(f => f.node.value === value && !f.node.left && !f.node.right);
         const isLeaf = nodeFacts(afterTree).some(f => f.node.value === value && !f.node.left && !f.node.right);
-        return <rect key={`support-${value}`} x={p.x - 11} y={p.y + 10} width="22" height={Math.max(0, baseY - 10 - p.y)} fill={`url(#${id}-rope)`} opacity={wasLeaf && isLeaf ? 1 : wasLeaf ? 1 - progress : progress} />;
+        return <TreePost key={`support-${value}`} x={p.x - 11} y={p.y + 10} width="22" height={Math.max(0, baseY - 10 - p.y)} opacity={wasLeaf && isLeaf ? 1 : wasLeaf ? 1 - progress : progress} />;
       })}
-      {[beforeTree, ...(preview ? [afterTree] : [])].map((root, index) => { const p = points.get(root.value)!; return <rect key={`${root.value}-${index}`} x={p.x - 11} y={p.y + 10} width="22" height={Math.max(0, baseY - 10 - p.y)} fill={`url(#${id}-rope)`} opacity={preview ? index === 0 ? 1 - progress : progress : 1} />; })}
+      {[beforeTree, ...(preview ? [afterTree] : [])].map((root, index) => { const p = points.get(root.value)!; return <TreePost key={`${root.value}-${index}`} x={p.x - 11} y={p.y + 10} width="22" height={Math.max(0, baseY - 10 - p.y)} opacity={preview ? index === 0 ? 1 - progress : progress : 1} />; })}
       {[...edgeKeys].map(key => {
         const [a, b] = key.split(":").map(Number);
         const p = points.get(a)!, q = points.get(b)!;
@@ -236,11 +244,13 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
         const offset = Math.min(36 * scale, Math.abs(q.x - p.x) * .2);
         const dx = q.x - direction * offset - (p.x + direction * offset), dy = q.y - p.y - 5 * scale;
         const opacity = !preview ? 1 : beforeEdges.some(e => e[0] === a && e[1] === b) ? afterEdges.some(e => e[0] === a && e[1] === b) ? 1 : 1 - progress : progress;
-        return <rect key={key} x={-10 * scale} width={20 * scale} height={Math.hypot(dx, dy).toFixed(5)} fill={`url(#${id}-rope)`} opacity={opacity}
+        return <TreePost key={key} x={-10 * scale} width={20 * scale} height={Math.hypot(dx, dy).toFixed(5)} opacity={opacity}
           transform={`translate(${p.x + direction * offset} ${p.y + 12 * scale}) rotate(${(Math.atan2(dy, dx) * 180 / Math.PI - 90).toFixed(5)})`} />;
       })}
-      <rect x="65" y={baseY} width="705" height="18" rx="9" fill="#e7bc8e" />
+      <rect x={baseLeft} y={baseY} width={baseRight - baseLeft} height="18" rx="9" fill="#e7bc8e" />
     </g>
+    <g pointerEvents="none" aria-hidden="true">{[...points].map(([value,p])=><g key={value} transform={`translate(${p.x} ${p.y}) scale(${p.scale??1})`}><rect x="-55" width="110" height="18" rx="9" fill="#e7bc8e" stroke="#44372c" strokeWidth="2" /></g>)}</g>
+    <TreeDecorations sessionKey={decorationKey ?? id} nodes={[...points.values()].map(p=>({...p,onShelf:layout(beforeShelf,true).has(p.node.value)||layout(afterShelf,true).has(p.node.value)}))} base={{left:baseLeft,right:baseRight,y:baseY}} bounds={{left:0,right:viewWidth}} seatHalfWidth={55} badgeWidth={showBalance?74:0} reserved={slots.map(slot=>({x:slot.x-slot.width/2,y:slot.y-108,width:slot.width,height:126}))}  />
     {shelf && !preview && slots.map(slot => <g key={`${slot.parent}-${slot.side}`} role="button" tabIndex={locked || settling ? -1 : 0}
       aria-label={`Freier ${slot.side === "left" ? "linker" : "rechter"} Ast an Katze ${slot.parent}`}
       data-drop-parent={slot.parent} data-drop-side={slot.side}
@@ -262,11 +272,11 @@ export default function RotationScene({ tree, shelf, selectedValue, locked, rota
         onPointerDown={event => start(value, event)} onPointerMove={move} onPointerUp={event => release(event)} onPointerCancel={event => release(event, true)}
         onKeyDown={event => { if (event.key === "Enter" || event.key === " " || (direction !== "right" && event.key === "ArrowLeft") || (direction !== "left" && event.key === "ArrowRight")) { event.preventDefault(); keyboard(value, event.key); } }}>
         <rect x="-58" y="-130" width="116" height="150" fill="transparent" />
-        <image href={catFront.src} x="-50" y="-126" width="100" height="128" filter={highlighted ? `url(#${id}-glow)` : undefined} preserveAspectRatio="xMidYMax meet" />
-        <rect x="-55" width="110" height="18" rx="9" fill="#e7bc8e" stroke="#44372c" strokeWidth="2" />
-        <circle cx="-2" cy="-40" r="12.5" fill="#fff8e9" stroke={highlighted ? "#b5c646" : "#2f4a3b"} strokeWidth="1.7" />
+        <image transform={`translate(0 ${catSpriteOffset(bf ?? 0) * .9})`} href={catSprite(bf ?? 0)} x="-50" y="-126" width="100" height="128" filter={highlighted ? `url(#${id}-glow)` : undefined} preserveAspectRatio="xMidYMax meet" />
+
+        <g transform={`translate(0 ${catTagOffset(bf ?? 0) * .9})`}><circle cx="-2" cy="-40" r="12.5" fill="#fff8e9" stroke={highlighted ? "#b5c646" : "#2f4a3b"} strokeWidth="1.7" />
         <rect x="-4.2" y="-57" width="4.4" height="8" rx="2" fill="#e9b52b" stroke="#6b4618" />
-        <text x="-2" y="-39" textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="800" fill="#263d31">{value}</text>
+        <text x="-2" y="-39" textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="800" fill="#263d31">{value}</text></g>
         {!preview && showBalance && bf !== undefined && <g pointerEvents="none"><rect x="-37" y="21" width="74" height="25" rx="8" fill={Math.abs(bf) > 1 ? "#f7ddc4" : "#faf6ec"} stroke="#cbd0b8" /><text x="0" y="39" textAnchor="middle" fontSize="16" fontWeight="700" fill="#263d31">BF {bf > 0 ? "+" : ""}{bf}</text></g>}
       </g>;
     })}

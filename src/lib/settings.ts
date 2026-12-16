@@ -7,13 +7,15 @@ export type Settings = {
   /** Master volume for music and sounds, 0–100 */
   volume: number;
   music: boolean;
+  /** Spoken mentor recordings; independent of background music. */
+  voice: boolean;
   /** Balance factors are calculated and shown automatically from level 5 on */
   showBalance: boolean;
   /** The mentor cat opens her explanation automatically at the start of each part */
   hints: boolean;
 };
 
-export const DEFAULT_SETTINGS: Settings = { volume: 70, music: true, showBalance: true, hints: true };
+export const DEFAULT_SETTINGS: Settings = { volume: 70, music: true, voice: true, showBalance: true, hints: true };
 const store = createStore<Settings>("avl-settings-v1", DEFAULT_SETTINGS);
 
 export function useSettings(): Settings {

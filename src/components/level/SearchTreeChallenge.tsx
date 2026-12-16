@@ -1,4 +1,8 @@
 "use client";
+import { saveSubmission } from "@/lib/reviews";
+import ResultDialog from "./ResultDialog";
+import ErrorReview from "./ErrorReview";
+import { recordCode, ORDER_CODE } from "@/lib/pseudocode";
 
 import { useState } from "react";
 import LevelScreen from "./LevelScreen";
@@ -8,7 +12,6 @@ import FindErrorChallenge from "./FindErrorChallenge";
 import TaskCard from "./TaskCard";
 import { CardHeading, cardButton, TreeProgress } from "./ControlCard";
 import { explainTree, isSearchTree } from "@/lib/search-tree";
-import { noteMistake } from "@/lib/progress";
 
 const steps = [
   "Oh! Hallo! Wir könnten wirklich deine Hilfe gebrauchen! In letzter Zeit verlieren wir immer wieder Katzen, weil wir sie in unseren Bäumen nicht schnell genug finden können. Deshalb möchten wir ein besseres Ordnungssystem einführen. Dabei bin ich auf sogenannte binäre Suchbäume gestoßen.",
@@ -17,7 +20,6 @@ const steps = [
   "Zweitens: Der Baum ist geordnet. Für jede Katze gilt: Alle Werte in ihrem linken Teilbaum sind kleiner als ihr eigener Wert, alle Werte in ihrem rechten Teilbaum sind größer. Prüfe also die gesamten Teilbäume, nicht nur die direkten Kinder!",
   "Nicht jeder binäre Baum ist automatisch ein binärer Suchbaum. Untersuche jeden der fünf Bäume und markiere ihn als „Suchbaum“ oder „Kein Suchbaum“. Deine Auswahl zeigt direkt den nächsten Baum. Mit „Rückgängig“ korrigierst du die letzte Antwort. Nach allen fünf Antworten klickst du auf „Bestätigen“.",
 ];
-const choiceClass = "rounded-2xl border-2 border-line bg-cream-light px-6 py-3 text-lg font-bold transition hover:border-forest hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest";
 
 export default function SearchTreeChallenge() {
   const { exampleTrees } = useTutorialExercises();
@@ -34,14 +36,15 @@ export default function SearchTreeChallenge() {
   }
   function confirm() {
     if (!finished || phase !== "answering") return;
-    if (correct < exampleTrees.length) noteMistake(1);
-    setPhase(correct === exampleTrees.length ? "complete" : "review");
+    
+    recordCode(1, "Suchbaumantworten prüfen", [...ORDER_CODE, `richtige Antworten ← ${correct} von ${exampleTrees.length}`], "check");
+    saveSubmission(1, "recognize", exampleTrees.flatMap((tree,i)=>answers[i]===isSearchTree(tree)?[]:[{tree,title: `Suchbäume erkennen · Baum ${i+1}`,choice:answers[i]?"Suchbaum":"Kein Suchbaum",correct:isSearchTree(tree)?"Suchbaum":"Kein Suchbaum",why:explainTree(tree)??"Alle Werte links sind kleiner, alle rechts größer."}])); setNextTask(true);
   }
 
   if (nextTask) return <FindErrorChallenge />;
 
   return (
-    <LevelScreen level={1} title="Suchbäume" tutorialSteps={steps} wideWorkspace
+    <LevelScreen level={1} title="Suchbäume" tutorialAudioId={"1.1"} tutorialSteps={steps} wideWorkspace
       onDevSkip={() => setNextTask(true)}
       onUndo={undo} undoDisabled={answers.length === 0 || phase === "complete"}
       onConfirm={confirm} confirmDisabled={!finished || phase !== "answering"}
@@ -54,8 +57,8 @@ export default function SearchTreeChallenge() {
         {phase === "answering" && !finished && <>
           <CardHeading>Deine Entscheidung</CardHeading>
           <div className="grid w-full grid-cols-2 gap-[max(8px,calc(10*var(--u)))]">
-            <button type="button" className={cardButton} onClick={() => setAnswers([...answers, true])}>Suchbaum</button>
-            <button type="button" className={cardButton} onClick={() => setAnswers([...answers, false])}>Kein Suchbaum</button>
+            <button type="button" className={cardButton} onClick={() => { recordCode(1, "Als Suchbaum einordnen", ["antwort ← Suchbaum", "Antworten.anhängen(antwort)"]); setAnswers([...answers, true]); }}>Suchbaum</button>
+            <button type="button" className={cardButton} onClick={() => { recordCode(1, "Als keinen Suchbaum einordnen", ["antwort ← Kein Suchbaum", "Antworten.anhängen(antwort)"]); setAnswers([...answers, false]); }}>Kein Suchbaum</button>
           </div>
         </>}
         {phase === "answering" && finished && <p role="status">Alle fünf Antworten sind ausgewählt. Prüfe sie mit „Bestätigen“.<span className="mt-1 block text-[0.85em] text-ink/70">Mit „Rückgängig“ kannst du sie noch ändern.</span></p>}
@@ -66,19 +69,7 @@ export default function SearchTreeChallenge() {
       <div className="challenge-workspace">
         {phase === "answering" ? <>
           <div className="challenge-tree" key={current}><SearchTree tree={exampleTrees[current]} /></div>
-        </> : phase === "review" ? <div className="challenge-result" role="status">
-          <h2 className="text-2xl font-extrabold">{correct} von 5 richtig</h2>
-          <p>Schau dir die Regeln noch einmal an:</p>
-          <ul className="space-y-3">{exampleTrees.map((tree, i) => answers[i] !== isSearchTree(tree) && <li key={i} className="rounded-xl bg-blush p-3"><strong>Baum {i + 1}: {isSearchTree(tree) ? "Suchbaum" : "Kein Suchbaum"}.</strong> {explainTree(tree) ?? "Bei jeder Katze sind alle Zahlen links kleiner und rechts größer. Auch ein einseitiger Baum kann ein Suchbaum sein."}</li>)}</ul>
-          <button type="button" className={choiceClass} onClick={() => { setAnswers([]); setPhase("answering"); }}>Noch einmal versuchen</button>
-          <p className="text-sm">Oder korrigiere deine Antworten mit „Rückgängig“.</p>
-        </div> : <div className="challenge-result text-center" role="status">
-          <p className="text-5xl" aria-hidden="true">✓</p>
-          <h2 className="text-3xl font-extrabold">Alle fünf richtig!</h2>
-          <p>Du erkennst jetzt binäre Suchbäume.</p>
-          <button type="button" className={`${choiceClass} bg-forest text-cream-light hover:bg-forest-dark`} onClick={() => setNextTask(true)}>Weiter zu 1.2 · Fehler finden</button>
-          <button type="button" className={choiceClass} onClick={() => { setAnswers([]); setPhase("answering"); }}>Aufgabe 1 wiederholen</button>
-        </div>}
+        </> : phase === "review" ? <ErrorReview cases={exampleTrees.flatMap((tree,i)=>answers[i]===isSearchTree(tree)?[]:[{tree,title: `Baum ${i+1}`,choice: answers[i]?"Suchbaum":"Kein Suchbaum",correct: isSearchTree(tree)?"Suchbaum":"Kein Suchbaum",why: explainTree(tree)??"Alle Werte links sind kleiner, alle rechts größer. Diese Regel gilt an jeder Katze im gesamten Teilbaum."}])} onRetry={()=>{setAnswers([]);setPhase("answering");}} /> : <ResultDialog won title="Suchbäume erkannt!" text="Alle fünf Antworten sind richtig. Du erkennst jetzt binäre Suchbäume. Weiter geht es mit Fehler finden." onContinue={()=>setNextTask(true)} />}
       </div>
     </LevelScreen>
   );

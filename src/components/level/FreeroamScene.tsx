@@ -1,4 +1,7 @@
 "use client";
+import { BasketArtwork, CarrierArtwork } from "./ToolArtwork";
+import TreeDecorations from "./TreeDecorations";
+import TreePost from "./TreePost";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { TreeNode } from "@/lib/search-tree";
@@ -6,7 +9,7 @@ import { parentOf, type BranchSide } from "@/lib/rotation";
 import { rotateUp, type FreeRotation, type FreeroamState } from "@/lib/freeroam";
 import { nodeFacts } from "@/lib/tutorial-exercises";
 import { useSettings } from "@/lib/settings";
-import catFront from "../../../public/assets/cat-front.png";
+import { catSprite, catTagOffset, catSpriteOffset } from "@/lib/cat-appearance";
 import { dockArea, useSceneDock, type DockArea } from "./sceneDock";
 
 type Point = { x: number; y: number };
@@ -67,32 +70,33 @@ function dockedShelf(inventory: TreeNode[], area: DockArea | undefined): ShelfCa
 }
 const leaves = (tree: TreeNode | undefined): number[] => !tree ? [] : !tree.left && !tree.right ? [tree.value] : [...leaves(tree.left), ...leaves(tree.right)];
 
-function Rope({ p, q, fill, opacity = 1 }: { p: Point; q: Point; fill: string; opacity?: number }) {
+function Rope({ p, q, opacity = 1 }: { p: Point; q: Point; opacity?: number }) {
   const direction = q.x < p.x ? -1 : 1;
   const offset = Math.min(36, Math.abs(q.x - p.x) * .2);
   const dx = q.x - direction * offset - (p.x + direction * offset), dy = q.y - p.y - 5;
-  return <rect x="-10" width="20" height={Math.hypot(dx, dy).toFixed(3)} fill={fill} opacity={opacity}
+  return <TreePost x="-10" width="20" height={Math.hypot(dx, dy).toFixed(3)} opacity={opacity}
     transform={`translate(${(p.x + direction * offset).toFixed(3)} ${(p.y + 12).toFixed(3)}) rotate(${(Math.atan2(dy, dx) * 180 / Math.PI - 90).toFixed(3)})`} />;
 }
 
-function CatGlyph({ value, bf, glow, onPath, filter }: { value: number; bf?: number; glow?: boolean; onPath?: boolean; filter: string }) {
+function CatGlyph({ value, bf, appearanceBF = 0, seat = true, glow, onPath, filter }: { value: number; bf?: number; appearanceBF?: number; seat?: boolean; glow?: boolean; onPath?: boolean; filter: string }) {
   const stressed = bf !== undefined && Math.abs(bf) > 1;
   return <>
     <rect x="-58" y="-130" width="116" height="150" fill="transparent" />
-    <image href={catFront.src} x="-50" y="-126" width="100" height="128" filter={glow ? filter : undefined} preserveAspectRatio="xMidYMax meet" />
+    <image transform={`translate(0 ${catSpriteOffset(appearanceBF) * .9})`} href={catSprite(appearanceBF)} x="-50" y="-126" width="100" height="128" filter={glow ? filter : undefined} preserveAspectRatio="xMidYMax meet" />
     {stressed && <path d="M38 -112 q-7 10 0 14 q7 -4 0 -14z" fill="#7fb6d8" stroke="#3f6f8f" strokeWidth="1.2" aria-hidden="true" />}
-    <rect x="-55" width="110" height="18" rx="9" fill="#e7bc8e" stroke="#44372c" strokeWidth="2" />
-    <circle cx="-2" cy="-40" r="12.5" fill={onPath ? "#e4ecaa" : "#fff8e9"} stroke={glow ? "#b5c646" : "#2f4a3b"} strokeWidth="1.7" />
+    {seat && <rect x="-55" width="110" height="18" rx="9" fill="#e7bc8e" stroke="#44372c" strokeWidth="2" />}
+    <g transform={`translate(0 ${catTagOffset(appearanceBF) * .9})`}><circle cx="-2" cy="-40" r="12.5" fill={onPath ? "#e4ecaa" : "#fff8e9"} stroke={glow ? "#b5c646" : "#2f4a3b"} strokeWidth="1.7" />
     <rect x="-4.2" y="-57" width="4.4" height="8" rx="2" fill="#e9b52b" stroke="#6b4618" />
-    <text x="-2" y="-39" textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="800" fill="#263d31">{value}</text>
+    <text x="-2" y="-39" textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="800" fill="#263d31">{value}</text></g>
     {bf !== undefined && <g pointerEvents="none"><rect x="-37" y="21" width="74" height="25" rx="8" fill={stressed ? "#f7ddc4" : "#faf6ec"} stroke={stressed ? "#c98a55" : "#cbd0b8"} /><text x="0" y="39" textAnchor="middle" fontSize="16" fontWeight="700" fill="#263d31">BF {bf > 0 ? "+" : ""}{bf}</text></g>}
   </>;
 }
 
-export default function FreeroamScene({ state, pathValues = [], foundValue, locked, docked = false, onInsert, onAttach, onDelete, onSwap, onRotate, onMessage }: {
+export default function FreeroamScene({ decorationKey, state, pathValues = [], foundValue, locked, docked = false, onInsert, onAttach, onDelete, onSwap, onRotate, onMessage }: {
   state: FreeroamState; pathValues?: number[]; foundValue?: number; locked: boolean;
   /** Korb, Transportbox und Ablage liegen in der Seitenleiste (`[data-dock]`) statt rechts in der Szene. */
   docked?: boolean;
+  decorationKey?: string;
   onInsert: (parent?: number, side?: BranchSide) => void; onAttach: (index: number, parent?: number, side?: BranchSide) => void;
   onDelete: (value: number) => void; onSwap: (first: number, second: number) => void; onRotate: (value: number) => void; onMessage: (message: string) => void;
 }) {
@@ -142,9 +146,9 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
   const regionWidth = docked ? viewWidth - 2 * EDGE : panelX - PANEL_GAP - EDGE;
   const basketArea = dockArea(dock, "basket", viewWidth, viewHeight), boxArea = dockArea(dock, "box", viewWidth, viewHeight);
   const basketSpot = !docked ? { x: panelX + PANEL_W / 2, y: 224, scale: 1 }
-    : basketArea && (scale => ({ x: basketArea.cx, y: basketArea.cy + 70 * scale, scale }))(Math.min(1, (basketArea.h - 8) / 150, (basketArea.w - 8) / 175));
+    : basketArea && (scale => ({ x: basketArea.cx, y: basketArea.cy + 78.5 * scale, scale }))(Math.min((basketArea.h - 4) / 160, (basketArea.w - 8) / 170));
   const boxSpot = !docked ? { x: panelX, y: 250, w: PANEL_W, h: 160, gx: panelX + PANEL_W / 2 - 70, gy: 296, scale: 1 }
-    : boxArea && (scale => ({ x: boxArea.x, y: boxArea.y, w: boxArea.w, h: boxArea.h, gx: boxArea.cx - 70 * scale, gy: boxArea.cy - 44 * scale, scale }))(Math.min(1, (boxArea.w - 16) / 150, (boxArea.h - 12) / 104));
+    : boxArea && (scale => ({ x: boxArea.x, y: boxArea.y, w: boxArea.w, h: boxArea.h, gx: boxArea.cx - 70 * scale, gy: boxArea.cy - 49 * scale, scale }))(Math.min((boxArea.w - 8) / 140, (boxArea.h - 4) / 128));
   const items: ShelfCard[] = docked ? dockedShelf(state.inventory, dockArea(dock, "shelf", viewWidth, viewHeight))
     : stacked.map(card => ({ ...card, x: panelX + 10, w: PANEL_W - 20, pad: 8 }));
   const originX = EDGE + (regionWidth - treeWidth) / 2;
@@ -301,14 +305,12 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
   const isSelected = (source: Source) => !!selected && JSON.stringify(selected) === JSON.stringify(source);
   const dragging = (source: Source) => !!drag && JSON.stringify(drag.source) === JSON.stringify(source);
   const interactive = !locked && !settling;
-  const rope = `url(#${id}-rope)`, glow = `url(#${id}-glow)`;
+  const glow = `url(#${id}-glow)`;
   const showSlots = !previewing;
   const unbalanced = [...main.cats.values()].some(spot => Math.abs(facts.get(spot.node.value) ?? 0) > 1);
 
   return <svg ref={svgRef} viewBox={`0 0 ${viewWidth} ${viewHeight}`} className="rotation-scene" role="group" aria-label="Freier Kratzbaum mit Katzenkorb, Transportbox und Ablage">
     <defs>
-      <pattern id={`${id}-rope`} width="22" height="14" patternUnits="userSpaceOnUse"><rect width="22" height="14" fill="#e7bc8e" /><path d="M0 3 Q11 13 22 3" fill="none" stroke="#c7986b" strokeWidth="1.2" /></pattern>
-      <pattern id={`${id}-weave`} width="16" height="12" patternUnits="userSpaceOnUse"><rect width="16" height="12" fill="#c99a62" /><path d="M0 6 Q4 0 8 6 T16 6" fill="none" stroke="#9c6f3d" strokeWidth="2" /></pattern>
       <filter id={`${id}-glow`} x="-40%" y="-30%" width="180%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="4" floodColor="#e8b72e" /></filter>
     </defs>
 
@@ -321,17 +323,19 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
           const before = leaves(tree).includes(value) || tree?.value === value;
           const later = previewing ? leaves(plan!.tree).includes(value) || plan!.tree.value === value : before;
           const opacity = !previewing ? 1 : before && later ? 1 : before ? 1 - progress : progress;
-          return <rect key={`support-${value}`} x={p.x - 11} y={p.y + 10} width="22" height={Math.max(0, baseY - 10 - p.y)} fill={rope} opacity={opacity * p.fade} />;
+          return <TreePost key={`support-${value}`} x={p.x - 11} y={p.y + 10} width="22" height={Math.max(0, baseY - 10 - p.y)} opacity={opacity * p.fade} />;
         })}
         {edgeKeys.map(key => {
           const [a, b] = key.split(":").map(Number);
           const p = points.get(a), q = points.get(b);
           if (!p || !q) return null;
           const opacity = !previewing ? 1 : has(beforeEdges, a, b) ? has(afterEdges, a, b) ? 1 : 1 - progress : progress;
-          return <Rope key={key} p={p} q={q} fill={rope} opacity={opacity} />;
+          return <Rope key={key} p={p} q={q} opacity={opacity} />;
         })}
         <rect x={originX + treeWidth / 2 - groundWidth / 2} y={baseY} width={groundWidth} height="18" rx="9" fill="#e7bc8e" />
       </g>
+      <g pointerEvents="none" aria-hidden="true">{[...main.cats.keys()].map(value=>{const p=points.get(value)!;return <rect key={value} x={p.x-55} y={p.y} width="110" height="18" rx="9" fill="#e7bc8e" stroke="#44372c" strokeWidth="2" opacity={p.fade} />;})}</g>
+      <TreeDecorations sessionKey={decorationKey ?? id} nodes={[...main.cats.keys()].map(value=>({...main.cats.get(value)!,...points.get(value)!})).concat(items.flatMap(card=>[...card.layout.cats.values()].map(p=>({...p,x:card.x+5+(card.w-10-card.layout.width*card.scale)/2+p.x*card.scale,y:card.y+card.pad-24*card.scale+p.y*card.scale,fade:1,scale:card.scale,onShelf:true}))))} base={{left:originX+treeWidth/2-groundWidth/2,right:originX+treeWidth/2+groundWidth/2,y:baseY}} bounds={{left:0,right:viewWidth}} seatHalfWidth={55} badgeWidth={showBalance?74:0} reserved={main.slots.map(slot=>({x:slot.x-28,y:slot.y-96,width:56,height:114}))}  />
       {showSlots && main.slots.map(slot => {
         const active = hover?.kind === "slot" && hover.slot === slot;
         const wanted = selected?.kind === "basket" || selected?.kind === "item" || drag?.source.kind === "basket" || drag?.source.kind === "item";
@@ -353,7 +357,7 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
           onPointerDown={event => begin(source, event)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
           onKeyDown={event => keys(event, () => click(source), value)}>
           {target && <circle cy="-60" r="66" fill="none" stroke="#8a9c37" strokeWidth="3" strokeDasharray="7 5" />}
-          <CatGlyph value={value} bf={previewing || !showBalance ? undefined : facts.get(value)} glow={isSelected(source) || dragging(source) || target || foundValue === value || (onPath && pathValues.at(-1) === value) || (previewing && plan!.pivot === value)} onPath={onPath} filter={glow} />
+          <CatGlyph seat={false} value={value} appearanceBF={facts.get(value) ?? 0} bf={previewing || !showBalance ? undefined : facts.get(value)} glow={isSelected(source) || dragging(source) || target || foundValue === value || (onPath && pathValues.at(-1) === value) || (previewing && plan!.pivot === value)} onPath={onPath} filter={glow} />
         </g>;
       })}
       {!tree && <text x={EDGE + regionWidth / 2} y={TOP - 115} textAnchor="middle" fontSize="20" fill="#52604d">Der Kratzbaum ist leer. Setze eine Katze auf den freien Platz.</text>}
@@ -365,17 +369,18 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
         <rect x={panelX} y="20" width={PANEL_W} height="215" rx="24" fill="#faf6ec" stroke="#cbd0b8" strokeWidth="3" />
         <text x={panelX + PANEL_W / 2} y="52" textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Katzenkorb</text>
       </>}
-      <path transform={`translate(${basketSpot.x} ${basketSpot.y}) scale(${basketSpot.scale.toFixed(4)})`} d="M-80 -44 h160 l-14 44 h-132 z" fill={`url(#${id}-weave)`} stroke="#7a5430" strokeWidth="2" />
+      <BasketArtwork transform={`translate(${basketSpot.x} ${basketSpot.y}) scale(${basketSpot.scale.toFixed(4)})`} />
       {(() => {
         const source: Source = { kind: "basket" };
         const offset = dragging(source) && drag!.moved ? delta : { x: 0, y: 0 };
-        return <g transform={`translate(${basketSpot.x + offset.x} ${basketSpot.y - 30 * basketSpot.scale + offset.y}) scale(${(.85 * basketSpot.scale).toFixed(4)})`} className="rotation-cat" role="button" tabIndex={interactive ? 0 : -1}
+        return <g transform={`translate(${basketSpot.x + offset.x} ${basketSpot.y - 32 * basketSpot.scale + offset.y}) scale(${(1.02 * basketSpot.scale).toFixed(4)})`} className="rotation-cat" role="button" tabIndex={interactive ? 0 : -1}
           aria-label={`Neue Katze ${state.basket} im Katzenkorb`} aria-pressed={isSelected(source)} style={{ cursor: interactive ? "grab" : "default", touchAction: "none" }}
           onPointerDown={event => begin(source, event)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
           onKeyDown={event => keys(event, () => click(source))}>
-          <CatGlyph value={state.basket} glow={isSelected(source) || dragging(source)} filter={glow} />
+          <CatGlyph seat={false} value={state.basket} glow={isSelected(source) || dragging(source)} filter={glow} />
         </g>;
       })()}
+      <BasketArtwork part="front" transform={`translate(${basketSpot.x} ${basketSpot.y}) scale(${basketSpot.scale.toFixed(4)})`} />
     </g>}
 
     {/* Transport box */}
@@ -383,11 +388,7 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
       <rect x={boxSpot.x} y={boxSpot.y} width={boxSpot.w} height={boxSpot.h} rx={docked ? 14 : 24} fill={hover?.kind === "box" ? "#f7ddc4" : docked ? "transparent" : "#faf6ec"} stroke={hover?.kind === "box" ? "#c98a55" : docked ? "none" : "#cbd0b8"} strokeWidth="3" />
       {!docked && <text x={panelX + PANEL_W / 2} y="282" textAnchor="middle" fontSize="22" fontWeight="800" fill="#2f4a3b">Transportbox</text>}
       <g transform={`translate(${boxSpot.gx} ${boxSpot.gy}) scale(${boxSpot.scale.toFixed(4)})`} pointerEvents="none">
-        <path d="M40 8 q30 -22 60 0" fill="none" stroke="#44372c" strokeWidth="6" strokeLinecap="round" />
-        <rect y="10" width="140" height="84" rx="16" fill="#9fb7c9" stroke="#44372c" strokeWidth="3" />
-        <rect x="14" y="24" width="56" height="56" rx="10" fill="#e9f1f6" stroke="#44372c" strokeWidth="2.5" />
-        {[26, 38, 50, 62].map(x => <line key={x} x1={x} y1="26" x2={x} y2="78" stroke="#44372c" strokeWidth="2" />)}
-        <circle cx="108" cy="52" r="7" fill="#44372c" />
+        <CarrierArtwork />
       </g>
     </g>}
 
@@ -409,8 +410,8 @@ export default function FreeroamScene({ state, pathValues = [], foundValue, lock
           onKeyDown={event => keys(event, () => click(source))}>
           <rect x={card.x} y={card.y} width={card.w} height={card.height} rx="14" fill={isSelected(source) ? "#f1f5d8" : "#fff"} stroke={isSelected(source) ? "#b5c646" : "#e4dbc5"} strokeWidth="2" />
           <g transform={`translate(${left} ${card.y + card.pad - 24 * card.scale}) scale(${card.scale})`}>
-            <g stroke="#44372c" strokeWidth="2">{edgesOf(card.item).map(([a, b]) => <Rope key={`${a}:${b}`} p={card.layout.cats.get(a)!} q={card.layout.cats.get(b)!} fill={rope} />)}</g>
-            {[...card.layout.cats.values()].map(spot => <g key={spot.node.value} transform={`translate(${spot.x} ${spot.y})`}><CatGlyph value={spot.node.value} glow={spot.node.value === card.item.value && (isSelected(source) || dragging(source))} filter={glow} /></g>)}
+            <g stroke="#44372c" strokeWidth="2">{edgesOf(card.item).map(([a, b]) => <Rope key={`${a}:${b}`} p={card.layout.cats.get(a)!} q={card.layout.cats.get(b)!} />)}</g>
+            {[...card.layout.cats.values()].map(spot => <g key={spot.node.value} transform={`translate(${spot.x} ${spot.y})`}><CatGlyph value={spot.node.value} appearanceBF={facts.get(spot.node.value) ?? 0} glow={spot.node.value === card.item.value && (isSelected(source) || dragging(source))} filter={glow} /></g>)}
           </g>
         </g>;
       })}

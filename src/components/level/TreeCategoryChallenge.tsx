@@ -1,4 +1,6 @@
 "use client";
+import ErrorReview from "./ErrorReview";
+import { recordCode, ORDER_CODE, BALANCE_CODE } from "@/lib/pseudocode";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -37,17 +39,19 @@ export default function TreeCategoryChallenge() {
 
   function reset() { setAnswers([]); setPhase("answering"); }
   function choose(category: TreeCategory) {
+    recordCode(3, "Baum einordnen", [`Auswahl ← ${labels[category]}`, "Antworten.anhängen(Auswahl)"]);
     setAnswers(previous => previous.length < categoryTrees.length ? [...previous, category] : previous);
   }
 
   if (nextLevel) return <BalanceFactorChallenge />;
 
-  return <LevelScreen level={3} title="Bäume einordnen" tutorialSteps={steps} wideWorkspace
+  return <LevelScreen onLevelContinue={phase === "complete" ? () => setNextLevel(true) : undefined} level={3} title="Bäume einordnen" tutorialAudioId={"3"} tutorialSteps={steps} wideWorkspace
     devBackHref="/tutorial?part=2" onDevSkip={() => setNextLevel(true)}
     onUndo={() => { setAnswers(previous => previous.slice(0, -1)); setPhase("answering"); }}
     undoDisabled={answers.length === 0 || phase === "complete"}
     onConfirm={() => {
       if (!finished || phase !== "answering") return;
+      recordCode(3, "Kategorien prüfen", [...ORDER_CODE, ...BALANCE_CODE, "falls NICHT ordnung: Kategorie ← ohne Suchbaumordnung", "sonst falls balanciert: Kategorie ← AVL-Baum", "sonst: Kategorie ← unausgeglichener Suchbaum"], "check");
       if (correct === categoryTrees.length) completeLevel(3); else noteMistake(3);
       setPhase(correct === categoryTrees.length ? "complete" : "review");
     }}
@@ -72,17 +76,7 @@ export default function TreeCategoryChallenge() {
             {category.title}
           </button>)}
         </div>}
-      </> : phase === "review" ? <div className="challenge-result" role="status">
-        <h2 className="text-2xl font-extrabold">{correct} von 5 richtig</h2>
-        <p>Diese Kratzbäume gehören in eine andere Kategorie:</p>
-        <ul className="space-y-3">{categoryTrees.map((tree, index) => answers[index] !== classifyTree(tree) && <li key={index} className="rounded-xl bg-blush p-3">
-          <strong>Baum {index + 1}: {labels[classifyTree(tree)]}.</strong>
-          <p className="mt-1 text-sm">Deine Auswahl: {labels[answers[index]]}.</p>
-          <p className="mt-2">{explainCategory(tree)}</p>
-        </li>)}</ul>
-        <button type="button" className={buttonClass} onClick={reset}>Noch einmal versuchen</button>
-        <p className="text-sm">Oder korrigiere die Zuordnung mit „Rückgängig“.</p>
-      </div> : <div className="challenge-result text-center" role="status">
+      </> : phase === "review" ? <ErrorReview cases={categoryTrees.flatMap((tree,index)=>answers[index]===classifyTree(tree)?[]:[{tree,title: `Baum ${index+1}`,choice: labels[answers[index]],correct: labels[classifyTree(tree)],why: explainCategory(tree),showBalance:true}])} onRetry={reset} /> : <div className="challenge-result text-center" role="status">
         <p className="text-5xl" aria-hidden="true">✓</p>
         <h2 className="text-3xl font-extrabold">Alle fünf richtig eingeordnet!</h2>
         <p>Du unterscheidest jetzt Suchbaumordnung und Höhenbalance. Ein AVL-Baum erfüllt beide Bedingungen.</p>

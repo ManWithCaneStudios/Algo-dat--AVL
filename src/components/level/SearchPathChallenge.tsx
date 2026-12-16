@@ -1,9 +1,14 @@
 "use client";
+import { saveSubmission } from "@/lib/reviews";
+
+import { manualVisitLines } from "@/lib/pseudocode-steps";
+import { findNode } from "@/lib/tree-edit";
+import { recordCode } from "@/lib/pseudocode";
 
 import { useState } from "react";
 import Link from "next/link";
 import { getSearchPath } from "@/lib/search-tree";
-import { completeLevel, noteMistake } from "@/lib/progress";
+import { completeLevel } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
@@ -34,31 +39,22 @@ export default function SearchPathChallenge() {
 
   function select(value: number) {
     if (complete) return;
+    recordCode(1, `Katze ${value} auswählen`, manualVisitLines(findNode(tree,value)!,target,path.length===0,tree.value), "compare");
     setPath(previous => [...previous, value]);
     setError("");
   }
 
   function confirm() {
     if (!path.length || complete) return;
-    if (!found) {
-      noteMistake(1);
-      const mismatch = path.findIndex((value, index) => value !== expectedPath[index]);
-      if (path[0] !== tree.value) setError(`Die Suche muss bei der Wurzel ${tree.value} beginnen. Dein Pfad startet bei ${path[0]}.`);
-      else if (mismatch >= expectedPath.length) setError(`Bei Katze ${target} ist die Zahl gefunden. Danach endet die Suche; weitere Schritte gehören nicht zum Suchpfad.`);
-      else if (mismatch > 0) {
-        const previous = expectedPath[mismatch - 1];
-        setError(`Nach Katze ${previous} bist du zu ${path[mismatch]} gegangen. ${target} ist ${target < previous ? "kleiner" : "größer"} als ${previous}: Als Nächstes kommt das ${target < previous ? "linke" : "rechte"} Kind ${expectedPath[mismatch]}.`);
-      } else setError(`Dein Pfad endet zu früh bei ${current}. Die gesuchte Katze ${target} wurde noch nicht erreicht.`);
-      return;
-    }
-    if (round === pathChallenges.length - 1) { completeLevel(1); setComplete(true); }
-    else { setRound(previous => previous + 1); setPath([]); setError(""); }
+    saveSubmission(1, `path-${round}`, found ? [] : [{tree,title:`Suchpfad · Baum ${round+1}`,why:`Die Suche nach ${target} beginnt an der Wurzel; kleinere Zahlen führen nach links, größere nach rechts. Bei Gleichheit endet sie.`,choice:path.join(" → "),correct:expectedPath.join(" → "),values:path.filter((v,i)=>v!==expectedPath[i]),selected:path}]);
+    if (round === pathChallenges.length - 1) { if (completeLevel(1)) setComplete(true); }
+    else { setRound(previous=>previous+1);setPath([]);setError(""); }
   }
 
   if (nextLevel) return <RepairSearchChallenge />;
 
   return (
-    <LevelScreen level={1} title="Suchpfad" tutorialSteps={steps} wideWorkspace
+    <LevelScreen onLevelContinue={complete ? () => setNextLevel(true) : undefined} pseudocodeEnabled level={1} title="Suchpfad" tutorialAudioId={"1.3"} tutorialSteps={steps} wideWorkspace
       devBackHref="/tutorial?part=1.2" onDevSkip={() => setNextLevel(true)}
       onUndo={() => { setPath(previous => previous.slice(0, -1)); setError(""); }}
       undoDisabled={path.length === 0 || complete}

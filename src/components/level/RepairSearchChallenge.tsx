@@ -1,6 +1,8 @@
 "use client";
+import ErrorReview from "./ErrorReview";
+import { recordCode, codeVisit, codeSwap, ORDER_CODE } from "@/lib/pseudocode";
 
-import { useEffect, useState } from "react";
+import { useId, useEffect, useState } from "react";
 import { isSearchTree, swapTreeValues, traceSearch, type TreeNode } from "@/lib/search-tree";
 import { completeLevel, noteMistake, noteSwap } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
@@ -21,6 +23,7 @@ type Status = "idle" | "searching" | "returning" | "failed" | "invalid" | "found
 
 export default function RepairSearchChallenge() {
   const { repairChallenge } = useTutorialExercises();
+  const decorationKey = useId();
   const [tree, setTree] = useState(repairChallenge.tree);
   const [history, setHistory] = useState<TreeNode[]>([]);
   const [path, setPath] = useState<number[]>([]);
@@ -41,6 +44,7 @@ export default function RepairSearchChallenge() {
     const timer = window.setInterval(() => {
       if (index < result.path.length) {
         const value = result.path[index];
+        codeVisit(2, value, target);
         setPath(result.path.slice(0, ++index));
         setMessage(value === target ? `Katze ${target} erreicht!` : `${target} ist ${target < value ? "kleiner" : "größer"} als ${value}. Die Suche geht nach ${target < value ? "links" : "rechts"}.`);
       } else {
@@ -48,8 +52,10 @@ export default function RepairSearchChallenge() {
         setHasSearched(true);
         // The very first search is meant to fail; only searches after a swap can be mistakes.
         const swapped = tree !== repairChallenge.tree;
+        if(result.found) recordCode(2,"Suchbaumordnung prüfen",[...ORDER_CODE, `ordnung ← ${isSearchTree(tree)?"wahr":"falsch"}`],"check");
         if (!result.found) {
           if (swapped) noteMistake(2);
+          recordCode(2, "Suche endet am leeren Platz", ["aktuell ← LEER", "Ergebnis ← NICHT GEFUNDEN", `Animation.zurückZu(Knoten(${result.path.at(-2) ?? result.path[0]}))`, "gib Ergebnis zurück"], "compare");
           setStatus("returning");
           if (result.path.length > 1) setPath(result.path.slice(0, -1));
           setMessage(`Sackgasse bei Katze ${result.path.at(-1)}: Der nächste Platz ist leer.${result.path.length > 1 ? ` Die Markierung läuft zurück zu Katze ${result.path.at(-2)}.` : ""}`);
@@ -78,6 +84,7 @@ export default function RepairSearchChallenge() {
 
   function swap(first: number, second: number) {
     if (!canSwap || first === second) return;
+    codeSwap(2, first, second);
     noteSwap(2);
     setHistory(previous => [...previous, tree]);
     setTree(swapTreeValues(tree, first, second));
@@ -89,18 +96,20 @@ export default function RepairSearchChallenge() {
   }
 
   function reset() {
+    recordCode(2, "Aufgabe zurücksetzen", ["Baum ← Ausgangsbaum", "Tauschverlauf ← leere Liste", "Pfad ← leere Liste", "Auswahl ← LEER", "Suchstatus ← bereit"]);
     setTree(repairChallenge.tree); setHistory([]); setPath([]); setStatus("idle");
     setHasSearched(false); setSelected(undefined); setScene(previous => previous + 1);
     setMessage(`Klicke auf „Suchen“ und beobachte den Weg zu Katze ${target}.`);
   }
 
   function search() {
+    recordCode(2, "Suche starten", [`Ziel ← ${target}`, "aktuell ← Wurzel"]);
     setPath([]); setSelected(undefined); setScene(previous => previous + 1); setStatus("searching"); setMessage("Die Suche startet bei der Wurzel …");
   }
 
   if (nextLevel) return <TreeCategoryChallenge />;
 
-  return <LevelScreen level={2} title="Suchen & Tauschen" tutorialSteps={steps(target)} wideWorkspace
+  return <LevelScreen onLevelContinue={status === "found" ? () => setNextLevel(true) : undefined} pseudocodeEnabled level={2} title="Suchen & Tauschen" tutorialAudioId={"2"} tutorialSteps={steps(target)} wideWorkspace
     hideConfirm
     undoDisabled={running || history.length === 0}
     onUndo={() => {
@@ -133,8 +142,9 @@ export default function RepairSearchChallenge() {
     </>}
   >
     <div className="challenge-workspace">
+    {(status === "invalid" || (status === "failed" && tree !== repairChallenge.tree)) && <ErrorReview key={message} cases={[{tree,title:"Die Suche funktioniert noch nicht",why:message}]} retryLabel="Tausch korrigieren" onRetry={()=>setStatus("idle")} />}
       <div className="challenge-tree">
-        <SearchTree key={scene} tree={tree} pathValues={path}
+        <SearchTree decorationKey={decorationKey} key={scene} tree={tree} pathValues={path}
           selectedValues={selected !== undefined ? [selected] : path.length ? [path[path.length - 1]] : []}
           interactionDisabled={!canSwap}
           onSwapNodes={canSwap ? swap : undefined}
