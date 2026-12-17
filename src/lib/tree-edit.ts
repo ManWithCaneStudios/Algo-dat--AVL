@@ -109,15 +109,16 @@ export function balanceBySeat(tree: TreeNode | undefined): Map<string, { value: 
 }
 
 /**
- * Cats whose seat shows a different balance factor than before. Comparing seats instead of cats
- * also covers a cat that moved up into a free seat. Seats that did not exist before (a newly
- * inserted cat) are left out: there was no balance factor to change.
+ * Cats whose own balance factor differs from before. Each cat is compared with itself, wherever it
+ * sits: a cat that moved up into a free seat only counts if its own BF changed (one child moving up
+ * keeps its whole branch, so its BF stays). Cats that were not there before (a newly inserted one)
+ * or are gone afterwards (the deleted one) are left out: there is nothing to compare.
  */
-export function changedCats(before: TreeNode | undefined, after: TreeNode | undefined): { value: number; before: number; after: number; previous: number }[] {
-  const old = balanceBySeat(before);
-  return [...balanceBySeat(after)].flatMap(([key, seat]) => {
-    const previous = old.get(key);
-    return previous && previous.bf !== seat.bf ? [{ value: seat.value, before: previous.bf, after: seat.bf, previous: previous.value }] : [];
+export function changedCats(before: TreeNode | undefined, after: TreeNode | undefined): { value: number; before: number; after: number }[] {
+  const old = new Map([...balanceBySeat(before).values()].map(seat => [seat.value, seat.bf]));
+  return [...balanceBySeat(after).values()].flatMap(seat => {
+    const previous = old.get(seat.value);
+    return previous !== undefined && previous !== seat.bf ? [{ value: seat.value, before: previous, after: seat.bf }] : [];
   });
 }
 

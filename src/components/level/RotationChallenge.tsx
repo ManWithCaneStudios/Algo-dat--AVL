@@ -63,7 +63,10 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious, onLe
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<number>();
   const [result, setResult] = useState<"editing" | "error" | "success">("editing");
-  const [message, setMessage] = useState(`Ziehe die ${info.child} Kindkatze ${initialTree[direction === "left" ? "right" : "left"]!.value} nach ${info.drag} oben. Katze ${initialTree.value} ist ihr Drehpunkt.`);
+  // Only the first tree names the cats; afterwards the player finds the unbalanced cat on their own.
+  const [message, setMessage] = useState(round === 0
+    ? `Ziehe die ${info.child} Kindkatze ${initialTree[direction === "left" ? "right" : "left"]!.value} nach ${info.drag} oben. Katze ${initialTree.value} ist ihr Drehpunkt.`
+    : `Untersuche die Balancefaktoren: Welche Katze ist unausgeglichen? Ziehe dann ihr ${info.child}s Kind nach ${info.drag} oben.`);
   function rotate(plan: LeftRotation) {
     if (state.moves >= 1 || state.shelf || result === "success") return;
     setHistory(previous => [...previous, state]);

@@ -77,7 +77,7 @@ export default function FindErrorChallenge() {
       confirmDisabled={!finished || phase !== "answering"}
       task={<TaskCard level={1} part={1} title="Fehler finden"
         todo={phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine Auswahl mit „Bestätigen“." : <>Klicke alle Katzen an, die falsch sitzen. Dann „{current === errorTrees.length - 1 ? "Auswahl übernehmen" : "Nächster Baum"}“.</>}
-        rule="Prüfe auch die Vorfahren: Die Regel gilt für den ganzen Teilbaum." />}
+        rule="Falsch sitzt eine Katze, die die Regel eines ihrer Vorfahren verletzt. Die Regel gilt für den ganzen Teilbaum." />}
       controls={<>
         <TreeProgress current={Math.min(answers.length + 1, errorTrees.length)} total={errorTrees.length} />
         {phase === "answering" && !finished && <>

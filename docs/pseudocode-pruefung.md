@@ -5,7 +5,7 @@
 - Ein manueller Klick wählt einen Knoten; er führt die Suche nicht automatisch weiter. Vergleiche erklären die Suchregel, ohne den gewählten Gesamtpfad vorzeitig zu bewerten.
 - Automatische Suche besucht nur den durch Zahlenvergleiche bestimmten Ast. Ein Ziel kann in einem fehlerhaften Baum existieren und trotzdem nicht gefunden werden.
 - Eine Spieleroperation wird so dargestellt, wie sie ausgeführt wurde – auch bei einer falschen Platzierung. Der Code ersetzt die Auswahl nicht durch eine ideale Lösung.
-- Bestätigen innerhalb einer Aufgabenserie speichert den Versuch. Die gemeinsame Auswertung erfolgt erst am Levelende.
+- Bestätigen prüft jeden Aufgabenteil sofort. Ein falscher Teil öffnet direkt die Fehlerauswertung und wird an Ort und Stelle korrigiert; das Levelende fasst nur noch zusammen.
 - Die Werkstatt hat andere Löschregeln als Level 6: Kinder kommen auf die Ablage und werden nicht automatisch nachgerückt.
 
 ## Abgleich je Level
@@ -19,7 +19,7 @@
 | 3 Baumzuordnung | Pseudocode absichtlich ausgeblendet. Bewertung nach allen fünf Zuordnungen. |
 | 4 Balancefaktoren | Pseudocode wie bisher ausgeblendet. Vorhandene Berechnungsdefinitionen: Höhe(LEER)=0, Höhe=1+max, BF=rechts−links, AVL-Bedingung an jedem Knoten. Speicherung und Bewertung der Rechnung sind getrennt. |
 | 5.1 Einfügen | Manueller Einfügepfad mit denselben Vergleichsregeln wie 1.3. Anschließend wird die Katze am tatsächlich gewählten freien Platz verbunden, nicht automatisch am richtigen Platz. |
-| 5.2 Folgen des Einfügens | Neue Kindverbindung, Aktualisierung von Höhen/BF, tatsächliche Markierungen. Bestätigen speichert, ohne vorgezogene Korrektur. |
+| 5.2 Folgen des Einfügens | Neue Kindverbindung, Aktualisierung von Höhen/BF, tatsächliche Markierungen. Bestätigen prüft sofort, ohne die Markierungen vorher zu korrigieren. |
 | 5.3 Extremfälle | Gleiche Operation; unausgeglichene Knoten gehören in die spätere Aufgabenbewertung, nicht in eine automatische Rotation. |
 | 6.1 Blatt löschen | Tatsächlich ausgewählte Katze entfernen; beim Wurzelblatt wird Wurzel=LEER gesetzt. Transportboxwert entspricht der entfernten Katze. |
 | 6.2 Ein Kind | Lücke bleibt bis zur Spielerauswahl erhalten. Beim Nachrücken werden die konkret veränderten Verweise angezeigt; bestehende Unterbäume bleiben erhalten. |

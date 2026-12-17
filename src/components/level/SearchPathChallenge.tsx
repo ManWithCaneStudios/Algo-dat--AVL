@@ -35,7 +35,8 @@ export default function SearchPathChallenge() {
   const checkLabel = round === pathChallenges.length - 1 ? "Pfad prüfen" : "Nächster Baum";
 
   function select(value: number) {
-    if (complete) return;
+    // A search visits every cat at most once: a second click on a cat of the path changes nothing.
+    if (complete || path.includes(value)) return;
     recordCode(1, `Katze ${value} auswählen`, manualVisitLines(findNode(tree,value)!,target,path.length===0,tree.value), "compare");
     setPath(previous => [...previous, value]);
     setError("");

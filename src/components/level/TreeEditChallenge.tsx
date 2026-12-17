@@ -6,7 +6,7 @@ import { recordCode } from "@/lib/pseudocode";
 import { useId, useState } from "react";
 import type { TreeNode } from "@/lib/search-tree";
 import type { BranchSide } from "@/lib/rotation";
-import { changedCats, deleteKind, signed, findNode, insertSpot, insertValue, replaceNode, replaceWithSuccessor, unbalancedCats } from "@/lib/tree-edit";
+import { changedCats, deleteKind, signed, findNode, insertSpot, insertValue, replaceNode, replaceWithSuccessor, successorOf, unbalancedCats } from "@/lib/tree-edit";
 import { attachBranch } from "@/lib/rotation";
 import { checkPart, completeLevel } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
@@ -64,7 +64,7 @@ const LEVELS = {
         "Der schwierigste Fall: Die Katze, die auszieht, hat zwei Kinder. Beide passen nicht gleichzeitig auf ihren Platz.",
         "Hier rückt der Nachfolger nach: die kleinste Katze im rechten Teilbaum. Du findest ihn, indem du vom leeren Platz einmal nach rechts und dann so weit wie möglich nach links gehst. Er ist größer als alle Katzen links und kleiner als alle anderen rechts, deshalb passt er genau auf den leeren Platz.",
         "Hat der Nachfolger selbst noch ein rechtes Kind, rückt es an seine alte Stelle nach, genau wie beim Löschen mit einem Kind.",
-        "Ziehe zuerst die Katze in die Transportbox und dann den Nachfolger auf den leeren Platz. Dabei werden ganze Teilbäume umgehängt und viele Balancefaktoren ändern sich: Hier ist die Gefahr einer Unwucht am größten.",
+        "Ziehe zuerst die Katze in die Transportbox und dann den Nachfolger auf den leeren Platz. Danach können sich die Balancefaktoren auf dem ganzen Weg vom alten Platz des Nachfolgers bis zur Wurzel ändern.",
       ] },
     ],
   },
@@ -169,6 +169,22 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious, onLevel
     recordCode(info.level, "Katze markieren / abwählen", [`Auswahl.umschalten(${cat})`]);
     update({ ...state, marked: state.marked.includes(cat) ? state.marked.filter(item => item !== cat) : [...state.marked, cat] });
   }
+  /** What went wrong with the insertion, said as precisely as the state allows. */
+  function insertIssue() {
+    const place=`der freie ${sideAdj(spot.side)} Platz an Katze ${spot.parent}`;
+    return findNode(state.tree,value)?`Katze ${value} wurde nicht am Ende ihres Suchpfads eingefügt. Richtig ist ${place}.`:`Katze ${value} wartet noch im Katzenkorb. Ihr Platz ist ${place}.`;
+  }
+  /** What went wrong with the deletion: still there, the wrong cat, an empty seat, or the wrong cat moved up. */
+  function deleteIssue() {
+    const target=before&&findNode(before,value);
+    if(!target)return `Katze ${value} sollte gelöscht werden.`;
+    const kindOfDelete=deleteKind(target),moving=kindOfDelete==="one"?(target.left??target.right)!.value:kindOfDelete==="two"?successorOf(target):undefined;
+    const rule=kindOfDelete==="one"?`Auf ihren Platz rückt ihr einziges Kind ${moving} mit seinem ganzen Ast nach.`:kindOfDelete==="two"?`Auf ihren Platz rückt der Nachfolger ${moving} nach, die kleinste Katze im rechten Teilbaum.`:"Als Blatt hinterlässt sie einfach einen leeren Platz.";
+    if(state.boxValue===undefined)return `Katze ${value} sitzt noch im Kratzbaum. Ziehe sie in die Transportbox.`;
+    if(state.boxValue!==value)return `In die Transportbox ist Katze ${state.boxValue} gezogen. Ausziehen sollte Katze ${value}.`;
+    if(state.gap!==undefined)return `Der Platz von Katze ${value} ist noch leer. ${rule}`;
+    return `Nach dem Löschen von Katze ${value} ist die falsche Katze nachgerückt. ${rule}`;
+  }
   function confirm() {
     let expected:TreeNode|undefined;
     if(kind==="insert")expected=insertValue(before,value);
@@ -176,7 +192,7 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious, onLevel
     const equal=(a:TreeNode|undefined,b:TreeNode|undefined):boolean=>!a||!b?a===b:a.value===b.value&&equal(a.left,b.left)&&equal(a.right,b.right);
     const issues:string[]=[];
     const misplaced=!equal(state.tree,expected)||state.gap!==undefined;
-    if(misplaced)issues.push(kind==="insert"?`Katze ${value} wurde nicht am Ende ihres Suchpfads eingefügt. Richtig ist der freie ${sideAdj(spot.side)} Platz an Katze ${spot.parent}.`:`Katze ${value} sollte gelöscht werden. Bei einem Kind rückt das Kind mit seinem Ast nach; bei zwei Kindern der kleinste Wert im rechten Teilbaum.`);
+    if(misplaced)issues.push(kind==="insert"?insertIssue():deleteIssue());
     if(data.followPath&&(state.path.length!==spot.path.length||state.path.some((v,i)=>v!==spot.path[i])))issues.push(`Dein Suchpfad: ${state.path.join(" → ")||"leer"}. Richtig ist ${spot.path.join(" → ")}: kleinere Werte führen nach links, größere nach rechts.`);
     const changed=changedCats(before,expected),wanted=data.mark==="changed"?changed.map(c=>c.value):unbalancedCats(expected).map(c=>c.value);
     if(data.mark){for(const cat of wanted.filter(v=>!state.marked.includes(v))){const c=changed.find(c=>c.value===cat);issues.push(data.mark==="changed"?`Katze ${cat} fehlt: BF vorher ${c?signed(c.before):"?"}, danach ${c?signed(c.after):"?"}.`:`Katze ${cat} fehlt: Ihr BF liegt außerhalb von −1 bis +1.`);}for(const cat of state.marked.filter(v=>!wanted.includes(v)))issues.push(`Katze ${cat} wurde zu Unrecht markiert.`);}
