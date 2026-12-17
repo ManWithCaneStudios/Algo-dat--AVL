@@ -14,12 +14,33 @@ const POSITION_KEY = "avl-music-position";
 
 let context: AudioContext | undefined;
 let master: GainNode | undefined;
-let music: { element: HTMLAudioElement; gain: GainNode } | undefined;
+/** `gain` is missing when the music cannot run through Web Audio (see `musicThroughWebAudio`). */
+let music: { element: HTMLAudioElement; gain?: GainNode } | undefined;
+/** The music level the track is fading to, as a share of the master volume. */
+let musicTarget = 0;
+let fadeTimer: number | undefined;
 let musicOn = false;
 let narrationActive = false;
 let pauseTimer: number | undefined;
 
 const volume = () => getSettings().volume / 100;
+/**
+ * Opened as a file (the double-click version of the hand-in), browsers mute a media element that
+ * runs through Web Audio. There the music keeps its own element volume instead of a gain node.
+ */
+const musicThroughWebAudio = () => window.location.protocol !== "file:";
+
+/** Without Web Audio: fade the element itself; its volume then includes the master volume. */
+function fadeElement(element: HTMLAudioElement, seconds: number) {
+  window.clearInterval(fadeTimer);
+  const start = element.volume, end = Math.min(1, musicTarget * volume() * 0.8), steps = Math.max(1, Math.round(seconds * 20));
+  let step = 0;
+  fadeTimer = window.setInterval(() => {
+    step++;
+    element.volume = start + (end - start) * step / steps;
+    if (step >= steps) window.clearInterval(fadeTimer);
+  }, 50);
+}
 
 export function unlockAudio() {
   if (typeof window === "undefined") return;
@@ -36,6 +57,7 @@ export function unlockAudio() {
 
 export function applyVolume() {
   if (context && master) master.gain.setTargetAtTime(volume() * 0.8, context.currentTime, 0.05);
+  if (music && !music.gain) fadeElement(music.element, 0.05);
 }
 
 function tone(frequency: number, start: number, duration: number, options: { type?: OscillatorType; gain?: number; attack?: number } = {}) {
@@ -86,6 +108,11 @@ function musicTrack() {
   window.addEventListener("pagehide", () => {
     try { window.sessionStorage.setItem(POSITION_KEY, String(element.currentTime)); } catch { /* ignore */ }
   });
+  if (!musicThroughWebAudio()) {
+    element.volume = 0;
+    music = { element };
+    return music;
+  }
   const gain = context.createGain();
   gain.gain.value = 0.0001;
   context.createMediaElementSource(element).connect(gain).connect(master);
@@ -98,6 +125,14 @@ export function setMusic(on: boolean) {
   musicOn = on;
   const track = on ? musicTrack() : music;
   if (!track || !context) return;
+  musicTarget = on ? narrationActive ? MUSIC_LEVEL * 0.2 : MUSIC_LEVEL : 0;
+  if (!track.gain) {
+    window.clearTimeout(pauseTimer);
+    if (on) void track.element.play().catch(() => { /* blocked until the next gesture */ });
+    else pauseTimer = window.setTimeout(() => { if (!musicOn) track.element.pause(); }, 900);
+    fadeElement(track.element, on ? 1.5 : 0.8);
+    return;
+  }
   const now = context.currentTime;
   const level = track.gain.gain;
   level.cancelScheduledValues(now);
@@ -128,6 +163,8 @@ export function suspendAudio(hidden: boolean) {
 export function setNarrationActive(active: boolean) {
   narrationActive = active;
   if (!music || !context || !musicOn) return;
+  musicTarget = active ? MUSIC_LEVEL * 0.2 : MUSIC_LEVEL;
+  if (!music.gain) { fadeElement(music.element, 0.3); return; }
   music.gain.gain.cancelScheduledValues(context.currentTime);
   music.gain.gain.setTargetAtTime(active ? MUSIC_LEVEL * 0.2 : MUSIC_LEVEL, context.currentTime, 0.12);
 }

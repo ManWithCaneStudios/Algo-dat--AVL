@@ -9,7 +9,7 @@ Gebaut mit **Next.js 16 (App Router), React 19, TypeScript und Tailwind CSS v4**
 - [Anleitung für Windows](#anleitung-für-windows)
 - [Anleitung für macOS](#anleitung-für-macos)
 - [Anleitung für Linux](#anleitung-für-linux)
-- [Für die Entwicklung](#für-die-entwicklung)
+- [Abgabe-Version ohne Installation](#abgabe-version-ohne-installation)
 - [Projektstruktur](#projektstruktur)
 
 ## Schnellstart
@@ -142,6 +142,22 @@ Für die Pakete im Ordner `node_modules` werden einige hundert MB Speicherplatz 
    Dann <http://localhost:3000> öffnen. Beenden mit `Strg` + `C`.
 
    Kein `sudo` vor `npm` verwenden. Mit nvm ist das auch nicht nötig.
+
+## Abgabe-Version ohne Installation
+
+Für die Abgabe gibt es eine Version, die ohne Node.js läuft: einen Ordner mit einer `index.html`, die man per Doppelklick im Browser öffnet. Sie funktioniert auch offline.
+
+```bash
+npm install            # einmalig, installiert auch esbuild
+npm run build:abgabe
+```
+
+Danach liegen in `abgabe/` der Ordner `AVL-Tutorial/` und die Datei `AVL-Tutorial.zip` (etwa 42 MB). Abgegeben wird die ZIP-Datei. Nach dem Entpacken startet ein Doppelklick auf `index.html` das Spiel; eine Kurzanleitung steht in `LIESMICH.txt`.
+
+- Es sind dieselben Seiten und Level wie in der Web-Version. Nur die Teile, die den Next.js-Server brauchen, sind in `scripts/abgabe/` ersetzt. Die Seiten wechseln über die Adresse nach dem `#`, zum Beispiel `index.html#/kapitel`.
+- Ist `ffmpeg` installiert, werden die WAV-Aufnahmen dabei in MP3 umgewandelt. Sonst werden sie unverändert übernommen, und der Ordner wird größer.
+- Die ZIP-Datei erstellt das Skript unter Windows mit PowerShell, unter macOS und Linux mit `zip`.
+- Der Ordner `abgabe/` steht in der `.gitignore`.
 
 ## Projektstruktur
 
