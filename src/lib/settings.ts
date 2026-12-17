@@ -13,9 +13,11 @@ export type Settings = {
   showBalance: boolean;
   /** The mentor cat opens her explanation automatically at the start of each part */
   hints: boolean;
+  /** Development only: buttons in the levels to jump to the previous or next part */
+  devNavigation: boolean;
 };
 
-export const DEFAULT_SETTINGS: Settings = { volume: 70, music: true, voice: true, showBalance: true, hints: true };
+export const DEFAULT_SETTINGS: Settings = { volume: 70, music: true, voice: true, showBalance: true, hints: true, devNavigation: false };
 const store = createStore<Settings>("avl-settings-v1", DEFAULT_SETTINGS);
 
 export function useSettings(): Settings {

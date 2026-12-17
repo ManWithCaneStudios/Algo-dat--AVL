@@ -172,6 +172,10 @@ export default function SettingsPanel({ compact = false, className = "" }: { com
         </p>
       </div>
       {!compact && <ProgressSection />}
+      {!compact && process.env.NODE_ENV === "development" && <Section title="Entwicklung">
+        <ToggleRow label="Dev-Navigation" description="Nur in der Entwicklungsversion: In den Leveln erscheinen oben rechts „Dev: Zurück“ und „Dev: Weiter“, um zwischen allen Aufgabenteilen zu springen."
+          checked={settings.devNavigation} onChange={devNavigation => updateSettings({ devNavigation })} animate={ready} />
+      </Section>}
     </div>
   );
 }

@@ -111,7 +111,7 @@ export default function LevelScreen({
     setCodeOpenState(next);
   }
   const codeEvents = useCode(level);
-  const { hints } = useSettings();
+  const { hints, devNavigation } = useSettings();
   const result = useLevelToast();
   // "auto": opened on entering the level, only shown with hints on; "manual": opened with the help button.
   const [tutorial, setTutorial] = useState<"auto" | "manual" | false>(devJump && tutorialSteps.length > 0 ? "manual" : showTutorialInitially && tutorialSteps.length > 0 ? "auto" : false);
@@ -144,7 +144,8 @@ export default function LevelScreen({
   return (
     <main className={`relative isolate flex flex-1 flex-col text-ink lg:h-dvh lg:overflow-hidden ${level === 12 ? "freeroam-workspace" : ""} ${codeOpen ? "code-dock-open" : ""} ${side ? "code-has-tools" : ""}`}>
       <LevelBackground className="absolute inset-0 -z-10 h-full w-full" />
-      {process.env.NODE_ENV === "development" && devIndex >= 0 && <div className="fixed top-2 right-2 z-[60] flex gap-2">
+      {/* Jumping between parts is a development aid; it is switched on in the settings. */}
+      {process.env.NODE_ENV === "development" && devNavigation && devIndex >= 0 && <div className="fixed top-2 right-2 z-[60] flex gap-2">
         <button type="button" disabled={devIndex===0} onClick={()=>jumpDev(-1)} className="rounded-lg border border-forest/30 bg-cream-light px-3 py-1.5 text-xs font-bold text-forest disabled:opacity-40">← Dev: Zurück</button>
         <button type="button" disabled={devIndex===DEV_PARTS.length-1} onClick={()=>jumpDev(1)} className="rounded-lg border border-forest/30 bg-cream-light px-3 py-1.5 text-xs font-bold text-forest disabled:opacity-40">Dev: Weiter →</button>
       </div>}
