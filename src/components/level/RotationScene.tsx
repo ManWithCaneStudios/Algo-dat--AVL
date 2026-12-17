@@ -59,6 +59,9 @@ export default function RotationScene({ decorationKey, tree, shelf, selectedValu
   // "both" allows left and right rotations on the same tree (double rotations).
   const lift = direction === "left" ? liftRightChild : direction === "right" ? liftLeftChild
     : (root: TreeNode, value: number) => liftRightChild(root, value) ?? liftLeftChild(root, value);
+  function canInteract(value: number) {
+    return !locked && !settling && (shelf ? value === shelf.value : !rotationDisabled && !!lift(tree, value));
+  }
   const limitMessage = direction === "both" ? "Pro Baum sind zwei Rotationen erlaubt." : "Pro Baum ist nur eine Rotation erlaubt.";
   const dragWord = (rotation: RotationDirection) => rotation === "left" ? "links" : "rechts";
   const wrongChildHint = direction === "both"
@@ -139,7 +142,7 @@ export default function RotationScene({ decorationKey, tree, shelf, selectedValu
     frameRef.current = requestAnimationFrame(tick);
   }
   function start(value: number, event: ReactPointerEvent<SVGGElement>) {
-    if (locked || settling || event.button !== 0) return;
+    if (!canInteract(value) || event.button !== 0) return;
     setSelected(value);
     const origin = point(event);
     if (shelf) {
@@ -201,7 +204,7 @@ export default function RotationScene({ decorationKey, tree, shelf, selectedValu
     }
   }
   function keyboard(value: number, key: string) {
-    if (locked || settling || dragRef.current) return;
+    if (!canInteract(value) || dragRef.current) return;
     if (shelf) { if (value === shelf.value) { setSelected(value); onMessage("Wähle mit Tab einen freien linken oder rechten Ast und setze den Teilbaum dort mit Enter ein."); } return; }
     if (rotationDisabled) { onMessage(`${limitMessage} Nutze „Rückgängig“ für einen neuen Versuch.`); return; }
     // With both directions allowed, ← only performs left rotations and → only right rotations.
@@ -265,9 +268,9 @@ export default function RotationScene({ decorationKey, tree, shelf, selectedValu
       const bf = facts.get(value)?.bf;
       const onShelf = layout(shelf, true).has(value);
       const highlighted = selected === value || preview?.rotation?.pivot === value;
-      const canDrag = !locked && !settling && (shelf ? value === shelf.value : !rotationDisabled);
+      const canDrag = canInteract(value);
       return <g key={value} transform={`translate(${p.x} ${p.y})${p.scale !== undefined && p.scale !== 1 ? ` scale(${p.scale.toFixed(4)})` : ""}`} className="tree-cat rotation-cat" data-highlighted={highlighted} data-rotation-cat={value}
-        role="button" tabIndex={canDrag ? 0 : -1} aria-disabled={!canDrag} aria-label={onShelf && shelf?.value === value ? `Ast ab Katze ${value} ziehen` : `Katze ${value} rotieren`}
+        role="button" tabIndex={canDrag ? 0 : -1} aria-disabled={!canDrag} data-interactive={canDrag} aria-label={onShelf && shelf?.value === value ? `Ast ab Katze ${value} ziehen` : `Katze ${value} rotieren`}
         style={{ cursor: canDrag ? "grab" : "default", touchAction: "none" }}
         onPointerDown={event => start(value, event)} onPointerMove={move} onPointerUp={event => release(event)} onPointerCancel={event => release(event, true)}
         onKeyDown={event => { if (event.key === "Enter" || event.key === " " || (direction !== "right" && event.key === "ArrowLeft") || (direction !== "left" && event.key === "ArrowRight")) { event.preventDefault(); keyboard(value, event.key); } }}>

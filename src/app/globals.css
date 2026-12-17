@@ -133,7 +133,7 @@ body {
 .balance-node-field input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .rotation-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; user-select: none; }
 .rotation-cat { outline: none; }
-.rotation-cat:focus-visible image { filter: drop-shadow(0 0 5px #e8b72e); }
+.rotation-cat[data-interactive="true"]:focus-visible image { filter: drop-shadow(0 0 5px #e8b72e); }
 @media (min-width: 1024px) {
   .balance-task-panel { height: calc(100dvh - max(84px, 196 * var(--u)) - 100px); }
   .balance-task-panel > div { padding: clamp(14px, 24 * var(--u), 24px); }
@@ -167,25 +167,25 @@ body {
   opacity: 0;
   transition: opacity 150ms ease-out;
 }
-.tree-cat:hover .tree-cat-sprite,
-.tree-cat:focus-visible .tree-cat-sprite {
+.tree-cat[data-interactive="true"]:hover .tree-cat-sprite,
+.tree-cat[data-interactive="true"]:focus-visible .tree-cat-sprite {
   filter: drop-shadow(0 0 2px #fff9c4) drop-shadow(0 0 6px #e8b72e) drop-shadow(0 0 10px #dbaf3a);
 }
-.tree-cat:hover .tree-cat-pendant,
-.tree-cat:focus-visible .tree-cat-pendant {
+.tree-cat[data-interactive="true"]:hover .tree-cat-pendant,
+.tree-cat[data-interactive="true"]:focus-visible .tree-cat-pendant {
   fill: #fffbd9;
   filter: drop-shadow(0 0 5px #e8bd47) drop-shadow(0 0 8px #f3cf59);
 }
 .tree-cat[data-highlighted="true"] .tree-cat-sprite,
-.tree-cat:active .tree-cat-sprite {
+.tree-cat[data-interactive="true"]:active .tree-cat-sprite {
   filter: none;
 }
 .tree-cat[data-highlighted="true"] .tree-cat-outline,
-.tree-cat:active .tree-cat-outline {
+.tree-cat[data-interactive="true"]:active .tree-cat-outline {
   opacity: 1;
 }
 .tree-cat[data-highlighted="true"] .tree-cat-pendant,
-.tree-cat:active .tree-cat-pendant {
+.tree-cat[data-interactive="true"]:active .tree-cat-pendant {
   fill: #fff6b5;
   stroke: #b5c646;
   stroke-width: 1.5;
@@ -224,6 +224,8 @@ body {
 .paw-scroll::-webkit-scrollbar-track { background: var(--color-sand); border-radius: 999px; margin-block: 8px; }
 .paw-scroll::-webkit-scrollbar-thumb { background: var(--color-sage); border: 3px solid var(--color-sand); border-radius: 999px; }
 .paw-scroll::-webkit-scrollbar-thumb:hover { background: var(--color-forest); }
+.tutorial-progress { --tutorial-step-gap: max(28px, calc(60 * var(--u))); --tutorial-step-inset: max(6px, calc(10 * var(--u))); column-gap: var(--tutorial-step-gap); }
+.tutorial-step-connector { right: calc(100% + var(--tutorial-step-inset)); width: calc(var(--tutorial-step-gap) - 2 * var(--tutorial-step-inset)); }
 @supports not selector(::-webkit-scrollbar) {
   .paw-scroll { scrollbar-width: thin; scrollbar-color: var(--color-sage) var(--color-sand); }
 }
@@ -321,7 +323,6 @@ body {
   position: relative; border: 1px solid #0002; border-bottom-width: 2px;
   border-radius: 10px; padding: 9px 10px 9px 12px;
   font-size: 12px; line-height: 1.65; overflow-wrap: anywhere;
-  animation: fade-up 220ms ease-out both;
 }
 .code-stack { position: relative; isolation: isolate; padding-left: 0; }
 .code-step { position: relative; }
@@ -377,6 +378,7 @@ body {
 .code-cat-close:focus-visible { outline: 2px solid var(--color-forest); outline-offset: 3px; }
 .code-cat-frame { display: flex; flex: 1; min-height: 0; margin: 0 14px; border: 6px solid #fffdf7; border-radius: 22px; overflow: hidden; background: var(--code-paper-bg); }
 .code-cat-frame > div { scrollbar-width: thin; scrollbar-color: #b5bea5 transparent; }
+.code-cat-frame > [data-unrolling="true"] { overflow-anchor: none; scroll-behavior: auto; }
 .code-cat-navigation { display: flex; justify-content: center; gap: 10px; flex-shrink: 0; padding: 14px 14px 8px; }
 .code-history-button { display: inline-flex; min-height: 34px; min-width: 90px; align-items: center; justify-content: center; gap: 5px; border: 2px solid #e4dbc5; border-radius: 12px; background: #faf6ec; padding: 5px 10px; font-size: 12px; font-weight: 700; }
 .code-history-button:hover { border-color: #71856b; }
@@ -565,24 +567,34 @@ body {
 .result-plant { transform-origin: 30% 8%; animation: result-sway 3.8s ease-in-out infinite alternate; }
 @keyframes result-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
 .result-stars { gap: 10px; margin-bottom: -50px; }
-.result-star { position: relative; display: inline-block; animation: result-star-in 620ms cubic-bezier(.3, 1.5, .5, 1) calc(550ms + var(--i) * 400ms) both; }
+.result-star { position: relative; display: inline-block; width:92px; height:92px; }
+.result-star-art { position:absolute; inset:0; transform-origin:50% 55%; animation:result-star-in 650ms cubic-bezier(.22,.75,.32,1) var(--star-delay) both; }
 @keyframes result-star-in {
-  0% { opacity: 0; transform: translateY(-46px) scale(.2) rotate(-40deg); }
-  65% { opacity: 1; transform: translateY(0) scale(1.14) rotate(6deg); }
-  100% { transform: none; }
+  0% { opacity:0; transform:translateY(-42px) scale(.18) rotate(-24deg); filter:drop-shadow(0 0 0 #f9d66b00); }
+  16% { opacity:1; }
+  43% { transform:translateY(3px) scale(1.2,.88) rotate(5deg); filter:drop-shadow(0 0 13px #ffe48c); }
+  62% { transform:translateY(-5px) scale(.94,1.08) rotate(-3deg); }
+  80% { transform:translateY(1px) scale(1.035,.97) rotate(1deg); }
+  100% { opacity:1; transform:none; filter:none; }
 }
-.result-star-gold { transform-box: fill-box; transform-origin: center; animation: result-star-fill 460ms cubic-bezier(.3, 1.6, .5, 1) calc(950ms + var(--i) * 400ms) both; }
-@keyframes result-star-fill { from { transform: scale(0); } }
-.result-star-earned > svg:first-child { animation: result-star-glow 2.6s ease-in-out calc(1.5s + var(--i) * 400ms) infinite; }
-@keyframes result-star-glow {
-  0%, 100% { filter: drop-shadow(0 0 0 rgba(244, 196, 80, 0)); }
-  50% { filter: drop-shadow(0 0 9px rgba(244, 196, 80, .9)); }
+.result-star-impact { position:absolute; inset:8px; border:3px solid #ffe6a1; border-radius:50%; pointer-events:none; opacity:0; animation:result-star-impact 420ms ease-out var(--star-impact) both; }
+@keyframes result-star-impact {
+  0% { opacity:0; transform:scale(.35); }
+  18% { opacity:.9; }
+  100% { opacity:0; transform:scale(1.55); }
 }
-.result-spark { position: absolute; left: calc(50% - 9px); top: calc(50% - 9px); opacity: 0; pointer-events: none; animation: result-spark 850ms ease-out calc(1s + var(--i) * 400ms) both; }
+.result-star-shine { animation:result-star-shine 380ms ease-in-out calc(var(--star-impact) + 60ms) both; }
+@keyframes result-star-shine {
+  0% { transform:translateX(-20px); opacity:0; }
+  25% { opacity:.8; }
+  100% { transform:translateX(105px); opacity:0; }
+}
+.result-spark { position: absolute; left: calc(50% - 9px); top: calc(50% - 9px); opacity: 0; pointer-events: none; animation: result-spark 580ms cubic-bezier(.12,.7,.3,1) var(--star-impact) both; }
 @keyframes result-spark {
-  0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(.3); }
-  18% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(var(--a)) translateY(-80px) scale(1) rotate(120deg); }
+  0% { opacity:0; transform:rotate(var(--a)) translateY(-12px) scale(.15); }
+  18% { opacity:1; }
+  65% { opacity:.85; }
+  100% { opacity:0; transform:rotate(var(--a)) translateY(-74px) scale(.35) rotate(100deg); }
 }
 .result-win .result-mentor { transform-origin: 50% 100%; animation: result-hop 720ms ease-out var(--hop, 1s) both; }
 @keyframes result-hop {
@@ -592,8 +604,9 @@ body {
   75% { transform: translateY(-7px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .result-card, .result-sign h2, .result-plant, .result-star, .result-star-gold, .result-star-earned > svg:first-child, .result-win .result-mentor { animation: none; }
-  .result-spark { display: none; }
+  /* The explicitly requested, brief star reward stays visible and in sync with its chime.
+     Only the surrounding card, hanging sign and decorative movement are suppressed. */
+  .result-card, .result-sign h2, .result-plant, .result-win .result-mentor { animation: none; }
 }
 .tree-cat[data-error="true"] .tree-badge rect { fill: #fbebe5; stroke: #ad493b; }
 .tree-cat[data-error="true"] .tree-badge text { fill: #7a2e26; }

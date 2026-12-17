@@ -125,6 +125,7 @@ function BalanceRound({ round, tree, manualValues, onNext, onPrevious, onLevelCo
   >
     <div className="challenge-workspace">
       {<div className="challenge-tree"><SearchTree neutralCats tree={tree} onSelectNode={choose} interactionDisabled={result !== "editing"}
+        canSelectNode={value => state.stage === "mark" || (manual.has(value) && ready(facts.find(f => f.node.value === value)!.node))}
         selectedValues={state.stage === "mark" ? state.marked : state.selected !== undefined ? [state.selected] : []}
         errorValues={[...new Set(issues.map(issue => issue.value))]}
         nodePopover={state.stage === "calculate" && result === "editing" && fact && entry && manual.has(fact.node.value) ? { value: fact.node.value, content:

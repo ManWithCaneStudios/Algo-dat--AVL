@@ -125,3 +125,18 @@ export function createExerciseSet(seed: number) {
 }
 
 export type ExerciseSet = ReturnType<typeof createExerciseSet>;
+
+/** A retry keeps the teaching templates but must not repeat any tree's number layout. */
+export function createFreshExerciseSet(previous: ExerciseSet, seed: number): ExerciseSet {
+  function trees(value: unknown): string[] {
+    if (!value || typeof value !== "object") return [];
+    if ("value" in value && typeof value.value === "number") return [JSON.stringify(value)];
+    return Object.values(value).flatMap(trees);
+  }
+  const oldTrees = trees(previous);
+  for (let offset = 0; offset < 100; offset++) {
+    const next = createExerciseSet((seed + offset) >>> 0);
+    if (trees(next).every((tree, index) => tree !== oldTrees[index])) return next;
+  }
+  throw new Error("Could not generate fresh tutorial exercises");
+}

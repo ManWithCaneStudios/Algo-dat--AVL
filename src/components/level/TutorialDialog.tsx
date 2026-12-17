@@ -96,7 +96,7 @@ export default function TutorialDialog({ steps, open, onClose, audioId }: Tutori
           />
         </div>
 
-        <div className="flex min-w-0 flex-col">
+        <div className="grid min-w-0 content-start">
           <h2 id={titleId} className="sr-only">
             Einführung, Schritt {index + 1} von {steps.length}
           </h2>
@@ -104,17 +104,17 @@ export default function TutorialDialog({ steps, open, onClose, audioId }: Tutori
           {/* Tatzen = Schritte */}
           <ol
             aria-label="Tutorialschritte"
-            className="flex items-center justify-center md:mb-[calc(55*var(--u))]"
+            className="tutorial-progress relative isolate flex flex-wrap items-center justify-center gap-y-3 md:mb-[calc(55*var(--u))]"
           >
             {steps.map((_, i) => {
               const done = i < index;
               const active = i === index;
               return (
-                <li key={i} className="flex items-center">
+                <li key={i} className="relative flex shrink-0 items-center">
                   {i > 0 && (
                     <span
                       aria-hidden="true"
-                      className={`mx-[max(6px,calc(10*var(--u)))] h-[max(10px,calc(28*var(--u)))] w-[max(16px,calc(40*var(--u)))] rounded-sm ${done || active ? "bg-sage-light" : "bg-cream-light"}`}
+                      className={`tutorial-step-connector pointer-events-none absolute z-0 h-[max(10px,calc(28*var(--u)))] rounded-sm ${done || active ? "bg-sage-light" : "bg-cream-light"}`}
                     />
                   )}
                   <svg
@@ -122,7 +122,7 @@ export default function TutorialDialog({ steps, open, onClose, audioId }: Tutori
                     role="img"
                     aria-label={`Schritt ${i + 1}${active ? " (aktuell)" : done ? " (erledigt)" : ""}`}
                     aria-current={active ? "step" : undefined}
-                    className={`size-[max(44px,calc(95*var(--u)))] shrink-0 transition-opacity duration-300 ${done ? "opacity-70" : ""}`}
+                    className={`relative z-10 block size-[max(44px,calc(95*var(--u)))] shrink-0 overflow-visible transition-opacity duration-300 ${done ? "opacity-70" : ""}`}
                   >
                     <circle cx="200" cy="200" r="200" fill={active ? "#31453b" : "#f4eee1"} />
                     <g fill="none" stroke="black" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
@@ -141,11 +141,11 @@ export default function TutorialDialog({ steps, open, onClose, audioId }: Tutori
           {/* Hinweistext */}
           <div
             aria-live="polite"
-            className="mt-6 flex min-h-[max(160px,calc(395*var(--u)))] items-center rounded-[max(14px,calc(20*var(--u)))] border border-line bg-white p-[max(20px,calc(40*var(--u)))] md:mt-0"
+            className="tutorial-text mt-6 flex min-h-[max(160px,calc(395*var(--u)))] min-w-0 items-center rounded-[max(14px,calc(20*var(--u)))] border border-line bg-white p-[max(20px,calc(40*var(--u)))] md:mt-0"
           >
             <p
               key={index}
-              className="animate-fade-up text-[max(1.0625rem,calc(30*var(--u)))] leading-relaxed"
+              className="min-w-0 animate-fade-up text-[max(1.0625rem,calc(30*var(--u)))] leading-relaxed [overflow-wrap:anywhere]"
             >
               {steps[index]}
             </p>
@@ -153,7 +153,7 @@ export default function TutorialDialog({ steps, open, onClose, audioId }: Tutori
 
 
           {/* Navigation */}
-          <div className="mt-6 flex justify-center gap-[max(12px,calc(20*var(--u)))] md:mt-[calc(30*var(--u))]">
+          <div className="mt-6 flex flex-wrap justify-center gap-[max(12px,calc(20*var(--u)))] md:mt-[calc(30*var(--u))]">
             <button
               type="button"
               onClick={back}

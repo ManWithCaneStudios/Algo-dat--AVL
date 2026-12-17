@@ -352,7 +352,7 @@ export default function FreeroamScene({ decorationKey, state, pathValues = [], f
         const target = hover?.kind === "cat" && hover.value === value;
         const onPath = pathValues.includes(value);
         return <g key={value} transform={`translate(${p.x} ${p.y})`} opacity={p.fade} className="rotation-cat" data-freeroam-cat={value}
-          role="button" tabIndex={interactive ? 0 : -1} aria-label={`Katze ${value}${onPath ? ", auf dem Suchweg" : ""}`} aria-pressed={isSelected(source)}
+          role="button" tabIndex={interactive ? 0 : -1} aria-disabled={!interactive} data-interactive={interactive} aria-label={`Katze ${value}${onPath ? ", auf dem Suchweg" : ""}`} aria-pressed={isSelected(source)}
           style={{ cursor: interactive ? dragging(source) ? "grabbing" : "grab" : "default", touchAction: "none" }}
           onPointerDown={event => begin(source, event)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
           onKeyDown={event => keys(event, () => click(source), value)}>
@@ -373,7 +373,7 @@ export default function FreeroamScene({ decorationKey, state, pathValues = [], f
       {(() => {
         const source: Source = { kind: "basket" };
         const offset = dragging(source) && drag!.moved ? delta : { x: 0, y: 0 };
-        return <g transform={`translate(${basketSpot.x + offset.x} ${basketSpot.y - 32 * basketSpot.scale + offset.y}) scale(${(1.02 * basketSpot.scale).toFixed(4)})`} className="rotation-cat" role="button" tabIndex={interactive ? 0 : -1}
+        return <g transform={`translate(${basketSpot.x + offset.x} ${basketSpot.y - 32 * basketSpot.scale + offset.y}) scale(${(1.02 * basketSpot.scale).toFixed(4)})`} className="rotation-cat" role="button" tabIndex={interactive ? 0 : -1} aria-disabled={!interactive} data-interactive={interactive}
           aria-label={`Neue Katze ${state.basket} im Katzenkorb`} aria-pressed={isSelected(source)} style={{ cursor: interactive ? "grab" : "default", touchAction: "none" }}
           onPointerDown={event => begin(source, event)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
           onKeyDown={event => keys(event, () => click(source))}>
@@ -404,7 +404,7 @@ export default function FreeroamScene({ decorationKey, state, pathValues = [], f
         const offset = dragging(source) && drag!.moved ? delta : { x: 0, y: 0 };
         const left = card.x + 5 + (card.w - 10 - card.layout.width * card.scale) / 2;
         return <g key={`${card.item.value}-${card.index}`} transform={`translate(${offset.x} ${offset.y})`} role="button" tabIndex={interactive ? 0 : -1}
-          aria-label={`Ast ab Katze ${card.item.value} auf der Ablage`} aria-pressed={isSelected(source)} className="rotation-cat"
+          aria-label={`Ast ab Katze ${card.item.value} auf der Ablage`} aria-pressed={isSelected(source)} className="rotation-cat" aria-disabled={!interactive} data-interactive={interactive}
           style={{ cursor: interactive ? "grab" : "default", touchAction: "none" }}
           onPointerDown={event => begin(source, event)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
           onKeyDown={event => keys(event, () => click(source))}>

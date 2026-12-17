@@ -7,6 +7,7 @@ import { isSearchTree, swapTreeValues, traceSearch, type TreeNode } from "@/lib/
 import { completeLevel, noteMistake, noteSwap } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
 import { useTutorialExercises } from "./TutorialExercises";
+import { restartTutorialLevel } from "@/lib/restart-tutorial";
 import SearchTree from "./SearchTree";
 import TreeCategoryChallenge from "./TreeCategoryChallenge";
 import TaskCard from "./TaskCard";
@@ -130,7 +131,7 @@ export default function RepairSearchChallenge() {
     </>}
   >
     <div className="challenge-workspace">
-    {(status === "invalid" || (status === "failed" && tree !== repairChallenge.tree)) && <ErrorReview key={message} cases={[{tree,title:"Die Suche funktioniert noch nicht",why:message}]} retryLabel="Tausch korrigieren" onRetry={()=>setStatus("idle")} />}
+    {(status === "invalid" || (status === "failed" && tree !== repairChallenge.tree)) && <ErrorReview key={message} cases={[{tree,title:"Die Suche funktioniert noch nicht",why:message}]} retryLabel="Level erneut versuchen" onRetry={()=>restartTutorialLevel(2)} />}
       <div className="challenge-tree">
         <SearchTree decorationKey={decorationKey} key={scene} tree={tree} pathValues={path}
           selectedValues={selected !== undefined ? [selected] : path.length ? [path[path.length - 1]] : []}

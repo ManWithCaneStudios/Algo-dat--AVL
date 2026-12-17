@@ -9,20 +9,23 @@ export type CodeKind = "event" | "compare" | "calculate" | "change" | "check";
 export type CodeBlock = { text: string; depth?: number };
 export type CodeEvent = { id: number; title: string; kind: CodeKind; blocks: CodeBlock[] };
 const EMPTY: CodeEvent[] = [];
+const animatedEvents = new Set<number>();
+export function hasCodeEntrancePlayed(id: number) { return animatedEvents.has(id); }
+export function markCodeEntrancePlayed(id: number) { animatedEvents.add(id); }
 let levelId = 0;
 let enabled = false;
 export function setCodeEnabled(value: boolean) {
   enabled = value;
-  if (!value && events.length) { events = []; emit(); }
+  if (!value && events.length) { events = []; animatedEvents.clear(); emit(); }
 }
 let events = EMPTY;
 let serial = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach(fn => fn());
-export function resetCode(level: number) { levelId = level; events = []; emit(); }
+export function resetCode(level: number) { levelId = level; events = []; animatedEvents.clear(); emit(); }
 export function recordCode(level: number, title: string, lines: string[], kind: CodeKind = "event") {
   if (!enabled) return;
-  if (levelId !== level) { levelId = level; events = []; }
+  if (levelId !== level) { levelId = level; events = []; animatedEvents.clear(); }
   events = [...events, { id: ++serial, title, kind, blocks: lines.map(line => ({ text: line.trimStart(), depth: (line.length - line.trimStart().length) / 2 })) }];
   emit();
 }

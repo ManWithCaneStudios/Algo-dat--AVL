@@ -5,7 +5,7 @@ export type DecorationBox = { x: number; y: number; width: number; height: numbe
 export type Decoration = DecorationBox & { kind: "cave" | "toy" | "vine"; mirrored: boolean; owner?: number };
 export type DecorationLayout = {
   nodes: DecorationNode[]; base: { left: number; right: number; y: number };
-  bounds: { left: number; right: number }; seatHalfWidth: number;
+  bounds: { left: number; right: number }; seatHalfWidth: number; seatHeight?: number;
   badgeWidth?: number; reserved?: DecorationBox[];
 };
 /** A decoration as drawn right now: `visible` is false while the tree overlaps it (e.g. mid-rotation). */
@@ -55,18 +55,19 @@ function fits(d: Decoration, { nodes, base, bounds, seatHalfWidth, badgeWidth = 
 }
 
 /** Toy or vine hanging from one end of a seat. A vine may be shortened a little where the seat is low. */
-function hanging(kind: "toy" | "vine", p: DecorationNode, side: number, seatHalfWidth: number, badgeWidth: number, size = 1): Decoration {
+function hanging(kind: "toy" | "vine", p: DecorationNode, side: number, seatHalfWidth: number, badgeWidth: number, size = 1, seatHeight = 18): Decoration {
   const width = SIZE[kind].width * size, height = SIZE[kind].height * size;
-  // Hang as far in as possible, but outside the BF badge below the seat.
+  // The cord must stay under the flat underside, inside the rounded seat corner.
+  // If a BF badge leaves no room here, fits() rejects the toy instead of moving it outside.
   const inner = kind === "toy" ? seatHalfWidth - 12 : seatHalfWidth - 16;
   const clear = badgeWidth ? badgeWidth / 2 + 5 + width / 2 : 0;
-  const offset = Math.min(Math.max(inner, clear), kind === "toy" ? seatHalfWidth + 2 : seatHalfWidth + 6);
-  return { kind, x: p.x + side * offset - width / 2, y: p.y + (kind === "toy" ? 15 : -4), width, height, mirrored: side > 0, owner: p.node.value };
+  const offset = kind === "toy" ? inner : Math.min(Math.max(inner, clear), seatHalfWidth + 6);
+  return { kind, x: p.x + side * offset - width / 2, y: p.y + (kind === "toy" ? seatHeight : -4), width, height, mirrored: side > 0, owner: p.node.value };
 }
 
 /** Seeded by the tree's values: stable through clicks and renders, varied for new exercise trees. */
 export function planDecorations(layout: DecorationLayout): Decoration[] {
-  const { nodes, base, seatHalfWidth, badgeWidth = 0 } = layout;
+  const { nodes, base, seatHalfWidth, badgeWidth = 0, seatHeight = 18 } = layout;
   if (!nodes.length) return [];
   let state = nodes.reduce((hash, p) => Math.imul(hash ^ p.node.value, 16777619) >>> 0, 2166136261);
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 4294967296; };
@@ -96,7 +97,7 @@ export function planDecorations(layout: DecorationLayout): Decoration[] {
     for (const { p, side } of ends) {
       const key = `${p.node.value}:${side}`;
       if (used.has(key)) continue;
-      if ((kind === "toy" ? [1] : [1.25, 1, .85, .7]).some(size => place(hanging(kind, p, side, seatHalfWidth, badgeWidth, size)))) { used.add(key); return true; }
+      if ((kind === "toy" ? [1] : [1.25, 1, .85, .7]).some(size => place(hanging(kind, p, side, seatHalfWidth, badgeWidth, size, seatHeight)))) { used.add(key); return true; }
     }
     return false;
   };

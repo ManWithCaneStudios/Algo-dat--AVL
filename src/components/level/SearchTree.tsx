@@ -4,6 +4,7 @@ import TreePost from "./TreePost";
 
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { treeHeight, type TreeNode } from "@/lib/search-tree";
+import { layoutSearchTree } from "@/lib/search-tree-layout";
 import { catSprite, catTagOffset, catSpriteOffset, catErrorRing } from "@/lib/cat-appearance";
 
 type PositionedNode = { node: TreeNode; x: number; y: number; parent?: { x: number; y: number; value: number } };
@@ -19,6 +20,7 @@ type SearchTreeProps = {
   pathValues?: number[];
   onSwapNodes?: (first: number, second: number) => void;
   interactionDisabled?: boolean;
+  canSelectNode?: (value: number) => boolean;
   errorValues?: number[];
   nodeBadges?: Record<number, string>;
   nodePopover?: { value: number; content: ReactNode };
@@ -110,7 +112,7 @@ function LiquidFill({ width, height, active, delay = 0, duration = 325, radius =
   </g>;
 }
 
-export default function SearchTree({ naturalSize = false, geometry = "search", decorationKey, tree, onSelectNode, selectedValue, selectedValues, pathValues = [], onSwapNodes, interactionDisabled = false, errorValues = [], nodeBadges, nodePopover, neutralCats = false, focusValues, referenceValues = [], badgeScale: bs = 1 }: SearchTreeProps) {
+export default function SearchTree({ naturalSize = false, geometry = "search", decorationKey, tree, onSelectNode, selectedValue, selectedValues, pathValues = [], onSwapNodes, interactionDisabled = false, canSelectNode, errorValues = [], nodeBadges, nodePopover, neutralCats = false, focusValues, referenceValues = [], badgeScale: bs = 1 }: SearchTreeProps) {
   const patternId = useId().replaceAll(":", "");
   // The cat artwork follows the balance factor (slim / medium / round) unless it must stay neutral.
   const look = (node: TreeNode) => neutralCats ? 0 : treeHeight(node.right) - treeHeight(node.left);
@@ -122,18 +124,14 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
   const suppressClick = useRef(false);
   // Visual selection is independent of whether a challenge accepts the answer.
   const activeValue = clicked?.tree === tree && clicked.externalValue === selectedValue ? clicked.value : selectedValue;
+  const interactive = (value: number) => !interactionDisabled && !!(onSelectNode || onSwapNodes) && (canSelectNode?.(value) ?? true);
   function select(value: number) {
-    if (interactionDisabled) return;
+    if (!interactive(value)) return;
     if (suppressClick.current) { suppressClick.current = false; return; }
     setClicked({ tree, externalValue: selectedValue, value });
     onSelectNode?.(value);
   }
   const nodes: PositionedNode[] = [];
-  function layout(node: TreeNode, x: number, y: number, spread: number, parent?: { x: number; y: number; value: number }) {
-    nodes.push({ node, x, y, parent });
-    if (node.left) layout(node.left, x - spread, y + 155, spread / 2, { x, y, value: node.value });
-    if (node.right) layout(node.right, x + spread, y + 155, spread / 2, { x, y, value: node.value });
-  }
   if(geometry==="edit"){
     let column=0;
     function visit(node:TreeNode,depth:number){if(node.left)visit(node.left,depth+1);nodes.push({node,x:56+column++*112,y:150+depth*150});if(node.right)visit(node.right,depth+1);}
@@ -141,7 +139,7 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
   }else if(geometry==="rotation"){
     function visit(node:TreeNode,x:number,y:number,spread:number,parent?:PositionedNode["parent"]){nodes.push({node,x,y,parent});const next=Math.max(60,spread/2);if(node.left)visit(node.left,x-spread,y+150,next,{x,y,value:node.value});if(node.right)visit(node.right,x+spread,y+150,next,{x,y,value:node.value});}
     visit(tree,400,140,185);
-  }else layout(tree,400,145,205);
+  }else nodes.push(...layoutSearchTree(tree));
   if(geometry==="edit")for(const p of nodes)for(const child of [p.node.left,p.node.right]){const q=child&&nodes.find(n=>n.node.value===child.value);if(q)q.parent={x:p.x,y:p.y,value:p.node.value};}
 
   const root=nodes.find(p=>p.node===tree)!;
@@ -212,13 +210,14 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
           </g>;
         })}
       </g>
-      <TreeDecorations sessionKey={decorationKey ?? patternId} fixedSeats nodes={nodes} base={{left:baseLeft,right:baseRight,y:bottom}} bounds={{left:viewLeft,right:viewRight}} seatHalfWidth={64} badgeWidth={nodeBadges?120:0}
+      <TreeDecorations sessionKey={decorationKey ?? patternId} fixedSeats nodes={nodes} base={{left:baseLeft,right:baseRight,y:bottom}} bounds={{left:viewLeft,right:viewRight}} seatHalfWidth={64} seatHeight={19} badgeWidth={nodeBadges?120:0}
         reserved={[...badgePositions].map(([value,p])=>({x:p.x-badgeWidth(value)/2,y:p.y,width:badgeWidth(value),height:24}))} />
       {nodes.map(({ node, x, y }) => (
         <g key={node.value}
           role="button"
-          tabIndex={interactionDisabled ? -1 : 0}
-          aria-disabled={interactionDisabled}
+          tabIndex={interactive(node.value) ? 0 : -1}
+          aria-disabled={!interactive(node.value)}
+          data-interactive={interactive(node.value)}
           aria-label={`Katze ${node.value} auswählen`}
           data-cat-value={node.value}
           data-error={errorValues.includes(node.value)}
@@ -229,14 +228,14 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
           data-highlighted={drag?.value === node.value || drag?.over === node.value || (selectedValues ? selectedValues.includes(node.value) : activeValue === node.value)}
           style={{
             touchAction: onSwapNodes ? "none" : undefined,
-            cursor: interactionDisabled ? "default" : onSwapNodes ? "grab" : undefined,
+            cursor: !interactive(node.value) ? "default" : onSwapNodes ? "grab" : "pointer",
             transform: drag?.value === node.value && drag.moved ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined,
             opacity: drag?.value === node.value && drag.moved ? .75 : focusValues && !focusValues.includes(node.value) ? .38 : 1,
             pointerEvents: drag?.value === node.value && drag.moved ? "none" : undefined,
           }}
           onPointerDown={event => {
             suppressClick.current = false;
-            if (!onSwapNodes || interactionDisabled || event.button !== 0) return;
+            if (!onSwapNodes || !interactive(node.value) || event.button !== 0) return;
             dragRef.current = { value: node.value, startX: event.clientX, startY: event.clientY, dx: 0, dy: 0, moved: false };
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
@@ -251,7 +250,7 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
             const origin = new DOMPoint(0, 0).matrixTransform(matrix.inverse());
             const target = document.elementsFromPoint(event.clientX, event.clientY)
               .map(element => element.closest<SVGGElement>("[data-cat-value]"))
-              .find(element => element && Number(element.dataset.catValue) !== currentDrag.value);
+              .find(element => element && interactive(Number(element.dataset.catValue)) && Number(element.dataset.catValue) !== currentDrag.value);
             const updated = { ...currentDrag, moved, dx: point.x - origin.x, dy: point.y - origin.y, over: target ? Number(target.dataset.catValue) : undefined };
             dragRef.current = updated;
             setDrag(updated);

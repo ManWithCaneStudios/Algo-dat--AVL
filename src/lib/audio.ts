@@ -62,6 +62,16 @@ export function playSound(kind: "click" | "error" | "complete") {
   else [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => tone(frequency, now + index * 0.09, 0.55, { gain: 0.1 }));
 }
 
+/** A soft landing and a bright reward chime; the second star resolves higher. */
+export function playStarSound(star: 1 | 2) {
+  if (!context || !master || context.state !== "running" || volume() === 0) return;
+  const now = context.currentTime;
+  const root = star === 1 ? 783.99 : 1046.5;
+  tone(130.81, now, .11, { type: "sine", gain: .1, attack: .003 });
+  [1, 1.25, 1.5].forEach((ratio, i) => tone(root * ratio, now + i * .035, .34 + i * .035, { type: "sine", gain: .105 - i * .025, attack: .004 }));
+  tone(root * 2, now + .055, .38, { type: "triangle", gain: .025, attack: .004 });
+}
+
 /** The music element, routed through the master volume. Created on first use. */
 function musicTrack() {
   if (music || !context || !master) return music;

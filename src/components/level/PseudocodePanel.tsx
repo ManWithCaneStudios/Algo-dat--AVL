@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Code, X } from "lucide-react";
 import Image from "next/image";
 import playfulCat from "../../../public/assets/cat-playing.png";
 import type { CodeEvent } from "@/lib/pseudocode";
+import { hasCodeEntrancePlayed, markCodeEntrancePlayed } from "@/lib/pseudocode";
 
 function CodeLine({ text }: { text: string }) {
   const assignment = text.includes("←");
@@ -65,12 +66,81 @@ export default function PseudocodePanel({ events, onClose }: { events: CodeEvent
   // Whenever a new action arrives, show it instead of the selected history entry.
   const index = navigation.latestId === latest?.id ? Math.min(navigation.index, Math.max(0, events.length - 1)) : Math.max(0, events.length - 1);
   const event = events[index];
+  const eventId = event?.id;
   function goTo(next: number) { setNavigation({ latestId: latest?.id, index: next }); }
   const navButton = "code-history-button";
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => { if (scroll.current) scroll.current.scrollTop = 0; });
-    return () => cancelAnimationFrame(frame);
-  }, [event?.id]);
+  useLayoutEffect(() => {
+    const viewport = scroll.current;
+    if (!viewport) return;
+    if (eventId === undefined || hasCodeEntrancePlayed(eventId)) {
+      viewport.scrollTop = 0;
+      return;
+    }
+    const cards = [...viewport.querySelectorAll<HTMLElement>(".code-step")];
+    const stack = viewport.querySelector<HTMLElement>(".code-stack");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const animations: Animation[] = [];
+    const easing = "cubic-bezier(.42, 0, .22, 1)";
+    const beat = Math.min(115, 900 / Math.max(1, cards.length));
+    const duration = 240 + cards.length * beat + 180;
+    const animate = (element: Element, frames: Keyframe[], delay: number, time: number, pseudoElement?: string) => {
+      animations.push(element.animate(frames, { duration: time, delay, easing, fill: "both", ...(pseudoElement ? { pseudoElement } : {}) }));
+    };
+    const draw = (path: SVGPathElement, delay: number, time: number) => {
+      path.setAttribute("pathLength", "1");
+      animate(path, [{ strokeDasharray: "1 1", strokeDashoffset: -1 }, { strokeDasharray: "1 1", strokeDashoffset: 0 }], delay, time);
+    };
+    viewport.querySelectorAll<SVGPathElement>(".code-yarn-end > svg > path").forEach(path => draw(path, 0, 180));
+    cards.forEach((card, i) => {
+      const delay = 100 + (cards.length - 1 - i) * beat;
+      card.querySelectorAll<SVGPathElement>(".code-yarn-link path").forEach(path => draw(path, delay, beat + 110));
+      const brick = card.querySelector(".code-brick");
+      if (brick) animate(brick, [{ opacity: 0, transform: reducedMotion ? "none" : "translateY(12px) scale(.97)" }, { opacity: 1, transform: reducedMotion ? "none" : "translateY(0) scale(1)" }], delay + beat * .55, 180);
+      animate(card, [{ opacity: 0 }, { opacity: 1 }], delay + beat * .55, 140, "::before");
+    });
+    viewport.querySelectorAll<SVGPathElement>(".code-step:first-child > svg:not(.code-yarn-link) path").forEach(path => draw(path, duration - 200, 200));
+    const title = viewport.querySelector("h3");
+    if (title) animate(title, [{ opacity: 0 }, { opacity: 1 }], duration - 200, 180);
+    const bottom = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+    // Keep unrevealed content hidden independently of individual SVG/card animations.
+    // The ball and cat below this frontier remain visible from the very first frame.
+    const hiddenHeight = Math.max(0, (stack?.offsetHeight ?? 80) - 80);
+    if (stack) stack.style.clipPath = `inset(${hiddenHeight}px -40px -20px -40px)`;
+    viewport.scrollTop = bottom;
+    viewport.dataset.unrolling = "true";
+    let frame = 0;
+    let start: number | undefined;
+    const finish = () => {
+      cancelAnimationFrame(frame);
+      animations.forEach(animation => animation.cancel());
+      if (stack) stack.style.removeProperty("clip-path");
+      delete viewport.dataset.unrolling;
+    };
+    const tick = (now: number) => {
+      // Mark on the first rendered frame, not during effect setup: React's development
+      // effect check can clean up and restart before anything was actually displayed.
+      if (start === undefined) markCodeEntrancePlayed(eventId);
+      start ??= now;
+      const progress = Math.min(1, (now - start) / duration);
+      // Smooth acceleration and deceleration, following the thread towards the heading.
+      const eased = progress * progress * (3 - 2 * progress);
+      if (stack) stack.style.clipPath = `inset(${hiddenHeight * (1 - eased) - 60 * eased}px -40px -20px -40px)`;
+      viewport.scrollTop = bottom * (1 - eased);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+      else { viewport.scrollTop = 0; finish(); }
+    };
+    frame = requestAnimationFrame(tick);
+    // Manual scrolling takes precedence; reveal the rest immediately without fighting the user.
+    viewport.addEventListener("wheel", finish, { passive: true });
+    viewport.addEventListener("touchstart", finish, { passive: true });
+    viewport.addEventListener("keydown", finish);
+    return () => {
+      finish();
+      viewport.removeEventListener("wheel", finish);
+      viewport.removeEventListener("touchstart", finish);
+      viewport.removeEventListener("keydown", finish);
+    };
+  }, [eventId]);
   return <aside id="pseudocode-panel" aria-labelledby="pseudocode-title" className="code-panel">
     <svg className="code-cat-ears" style={{ bottom: "calc(100% + 1px)" }} viewBox="0 0 400 76" preserveAspectRatio="none" aria-hidden="true">
       <path d="M14 76 L65 5 L118 76 Z M282 76 L335 5 L386 76 Z" fill="#f7ad65" stroke="#c58b54" strokeWidth="1" />

@@ -2,11 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, House, LayoutList, Play, RotateCcw, Settings } from "lucide-react";
 import PawIcon from "@/components/PawIcon";
 import SettingsPanel from "@/components/SettingsPanel";
-import { levelHref } from "@/lib/levels";
+import { restartTutorialLevel } from "@/lib/restart-tutorial";
 import { leaveLevel } from "@/lib/progress";
 
 type PauseMenuProps = {
@@ -121,7 +120,6 @@ const buttonIcon = "absolute left-[1.1em] top-1/2 size-[1.3em] -translate-y-1/2"
  * sleeps on the left seat, the toys wait on the right one. Below `md` only the board is shown.
  */
 export default function PauseMenu({ level, open, onClose }: PauseMenuProps) {
-  const router = useRouter();
   const [view, setView] = useState<"menu" | "settings">("menu");
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -165,11 +163,7 @@ export default function PauseMenu({ level, open, onClose }: PauseMenuProps) {
   if (!open) return null;
 
   function restart() {
-    leaveLevel();
-    const href = levelHref(level);
-    // On the level's own page a refresh renders it anew with fresh exercises; otherwise go there.
-    if (window.location.pathname === href) router.refresh(); else router.push(href);
-    close();
+    restartTutorialLevel(level);
   }
 
   return (

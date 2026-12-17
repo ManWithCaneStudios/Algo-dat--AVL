@@ -6,7 +6,7 @@ import { useState } from "react";
 import { classifyTree, explainCategory, type TreeCategory } from "@/lib/search-tree";
 import { completeLevel, noteMistake } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
-import { useTutorialExercises } from "./TutorialExercises";
+import { useTutorialExercises, useRerollTutorialExercises } from "./TutorialExercises";
 import BalanceFactorChallenge from "./BalanceFactorChallenge";
 import SearchTree from "./SearchTree";
 import TaskCard from "./TaskCard";
@@ -28,6 +28,7 @@ const steps = [
 
 export default function TreeCategoryChallenge() {
   const { categoryTrees } = useTutorialExercises();
+  const reroll = useRerollTutorialExercises();
   const [answers, setAnswers] = useState<TreeCategory[]>([]);
   const [nextLevel, setNextLevel] = useState(false);
   const [phase, setPhase] = useState<"answering" | "review" | "complete">("answering");
@@ -35,7 +36,7 @@ export default function TreeCategoryChallenge() {
   const current = Math.min(answers.length, categoryTrees.length - 1);
   const correct = answers.filter((answer, index) => answer === classifyTree(categoryTrees[index])).length;
 
-  function reset() { setAnswers([]); setPhase("answering"); }
+  function reset() { reroll(); setAnswers([]); setPhase("answering"); }
   function choose(category: TreeCategory) {
     recordCode(3, "Baum einordnen", [`Auswahl ← ${labels[category]}`, "Antworten.anhängen(Auswahl)"]);
     setAnswers(previous => previous.length < categoryTrees.length ? [...previous, category] : previous);

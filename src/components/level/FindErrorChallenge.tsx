@@ -6,7 +6,7 @@ import { recordCode, ORDER_CODE } from "@/lib/pseudocode";
 import { useState } from "react";
 import { findTreeErrors } from "@/lib/search-tree";
 import LevelScreen from "./LevelScreen";
-import { useTutorialExercises } from "./TutorialExercises";
+import { useTutorialExercises, useRerollTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
 import SearchPathChallenge from "./SearchPathChallenge";
 import TaskCard from "./TaskCard";
@@ -21,6 +21,7 @@ const steps = [
 
 export default function FindErrorChallenge() {
   const { errorTrees } = useTutorialExercises();
+  const reroll = useRerollTutorialExercises();
   const [answers, setAnswers] = useState<number[][]>([]);
   const [phase, setPhase] = useState<"answering" | "review">("answering");
   const [nextTask, setNextTask] = useState(false);
@@ -52,6 +53,7 @@ export default function FindErrorChallenge() {
   }
 
   function reset() {
+    reroll();
     setAnswers([]);
     setSelection([]);
     setHistory([]);

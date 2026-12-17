@@ -5,7 +5,7 @@ import { recordCode, ORDER_CODE } from "@/lib/pseudocode";
 
 import { useState } from "react";
 import LevelScreen from "./LevelScreen";
-import { useTutorialExercises } from "./TutorialExercises";
+import { useTutorialExercises, useRerollTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
 import FindErrorChallenge from "./FindErrorChallenge";
 import TaskCard from "./TaskCard";
@@ -22,6 +22,7 @@ const steps = [
 
 export default function SearchTreeChallenge() {
   const { exampleTrees } = useTutorialExercises();
+  const reroll = useRerollTutorialExercises();
   const [answers, setAnswers] = useState<boolean[]>([]);
   const [phase, setPhase] = useState<"answering" | "review">("answering");
   const [nextTask, setNextTask] = useState(false);
@@ -68,7 +69,7 @@ export default function SearchTreeChallenge() {
       <div className="challenge-workspace">
         {phase === "answering" ? <>
           <div className="challenge-tree" key={current}><SearchTree tree={exampleTrees[current]} /></div>
-        </> : <ErrorReview cases={exampleTrees.flatMap((tree,i)=>answers[i]===isSearchTree(tree)?[]:[{tree,title: `Baum ${i+1}`,choice: answers[i]?"Suchbaum":"Kein Suchbaum",correct: isSearchTree(tree)?"Suchbaum":"Kein Suchbaum",why: explainTree(tree)??"Alle Werte links sind kleiner, alle rechts größer. Diese Regel gilt an jeder Katze im gesamten Teilbaum."}])} onRetry={()=>{setAnswers([]);setPhase("answering");}} onClose={()=>setPhase("answering")} />}
+        </> : <ErrorReview cases={exampleTrees.flatMap((tree,i)=>answers[i]===isSearchTree(tree)?[]:[{tree,title: `Baum ${i+1}`,choice: answers[i]?"Suchbaum":"Kein Suchbaum",correct: isSearchTree(tree)?"Suchbaum":"Kein Suchbaum",why: explainTree(tree)??"Alle Werte links sind kleiner, alle rechts größer. Diese Regel gilt an jeder Katze im gesamten Teilbaum."}])} onRetry={()=>{reroll();setAnswers([]);setPhase("answering");}} onClose={()=>setPhase("answering")} />}
       </div>
     </LevelScreen>
   );

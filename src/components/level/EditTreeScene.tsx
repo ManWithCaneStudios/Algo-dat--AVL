@@ -150,6 +150,8 @@ export default function EditTreeScene({ decorationKey, tree, mode, gap, basket, 
   }
   function begin(source: Source, event: ReactPointerEvent<SVGGElement>) {
     if (mode === "done" || event.button !== 0) return;
+    if (source.kind === "cat" && !canInteractWithCat(source.value)) return;
+    if (source.kind === "basket" && mode !== "place") return;
     const point = svgPoint(event);
     const next: Drag = { source, start: point, pos: point, moved: false };
     dragRef.current = next; setDrag(next);
@@ -181,6 +183,7 @@ export default function EditTreeScene({ decorationKey, tree, mode, gap, basket, 
   // Click / keyboard alternative to every drag: choose first, then the free spot or the box.
   function click(source: Source) {
     if (mode === "done") return;
+    if (source.kind === "cat" && !canInteractWithCat(source.value)) return;
     if (source.kind === "basket") {
       if (mode !== "place") return;
       setSelected(selected?.kind === "basket" ? undefined : source);
@@ -214,6 +217,9 @@ export default function EditTreeScene({ decorationKey, tree, mode, gap, basket, 
   const dragging = (source: Source) => !!drag && drag.moved && JSON.stringify(drag.source) === JSON.stringify(source);
   const glow = `url(#${id}-glow)`;
   const interactive = mode !== "done";
+  function canInteractWithCat(value: number) {
+    return value !== gap && ((mode === "delete" && !!onDelete) || (mode === "fill" && !!onFillGap) || ((mode === "path" || mode === "mark") && !!onCatClick));
+  }
   const catCursor = (value: number) => !interactive || value === gap ? "default" : mode === "delete" || mode === "fill" ? "grab" : mode === "path" || mode === "mark" ? "pointer" : "default";
 
   return <svg ref={svgRef} viewBox={`0 0 ${viewWidth} ${viewHeight}`} className="rotation-scene" role="group" aria-label="Kratzbaum zum Einfügen und Löschen">
@@ -258,7 +264,7 @@ export default function EditTreeScene({ decorationKey, tree, mode, gap, basket, 
       const onPath = pathValues.includes(value);
       const offset = dragging(source) ? delta : { x: 0, y: 0 };
       return <g key={value} transform={`translate(${spot.x + offset.x} ${spot.y + offset.y})`} className="rotation-cat" data-edit-cat={value}
-        role="button" tabIndex={interactive ? 0 : -1} aria-label={`Katze ${value}${marked ? ", markiert" : ""}${onPath ? ", auf dem Suchweg" : ""}`} aria-pressed={mode === "mark" ? marked : isSelected(source)}
+        role="button" tabIndex={canInteractWithCat(value) ? 0 : -1} aria-disabled={!canInteractWithCat(value)} data-interactive={canInteractWithCat(value)} aria-label={`Katze ${value}${marked ? ", markiert" : ""}${onPath ? ", auf dem Suchweg" : ""}`} aria-pressed={mode === "mark" ? marked : isSelected(source)}
         style={{ cursor: catCursor(value), touchAction: "none" }}
         onPointerDown={event => begin(source, event)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
         onKeyDown={event => keys(event, () => click(source))}>
@@ -278,7 +284,7 @@ export default function EditTreeScene({ decorationKey, tree, mode, gap, basket, 
       {waiting !== undefined && (() => {
         const source: Source = { kind: "basket" };
         const offset = dragging(source) ? delta : { x: 0, y: 0 };
-        return <g transform={`translate(${basketSpot.x + offset.x} ${basketSpot.y - 35 * basketSpot.scale + offset.y}) scale(${(.85 * basketSpot.scale).toFixed(4)})`} className="rotation-cat" role="button" tabIndex={mode === "place" ? 0 : -1}
+        return <g transform={`translate(${basketSpot.x + offset.x} ${basketSpot.y - 35 * basketSpot.scale + offset.y}) scale(${(.85 * basketSpot.scale).toFixed(4)})`} className="rotation-cat" role="button" tabIndex={mode === "place" ? 0 : -1} aria-disabled={mode !== "place"} data-interactive={mode === "place"}
           aria-label={`Neue Katze ${waiting} im Katzenkorb`} aria-pressed={isSelected(source)} style={{ cursor: mode === "place" ? "grab" : "default", touchAction: "none" }}
           onPointerDown={event => begin(source, event)} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
           onKeyDown={event => keys(event, () => click(source))}>

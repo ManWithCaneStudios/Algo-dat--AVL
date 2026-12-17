@@ -68,6 +68,8 @@ try {
       assert(lines.includes(`Ziel = gewählt.wert → ${node.value===target?"wahr":"falsch"}`));
       assert(!lines.some(s=>s.startsWith("gib "))); // manual input must remain editable
       assert(lines.includes("Pfad.anhängen(gewählt.wert)"));
+      assert(!lines.some(s=>s.includes("nächsterNachRegel"))); // never reveal a future manual choice
+      assert.deepEqual(lines.filter(s=>s.includes("Knoten(")), [`Suchstart ← Knoten(${tree.value})`, `gewählt ← Knoten(${node.value})`]);
       if (node.value!==target) assert(lines.includes(`Ziel < gewählt.wert → ${target<node.value?"wahr":"falsch"}`));
       const auto = steps.automaticVisitLines(node.value,target);
       assert.equal(auto.includes("gib aktuell als gefunden zurück"),node.value===target);

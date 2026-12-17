@@ -107,7 +107,6 @@ export function completeLevel(level: number) {
   attempt = { ...EMPTY_ATTEMPT, level, tools: current.tools };
   toast = { level, earned, passed, errors: getReviews(level) };
   emit();
-  playSound("complete");
   return true;
 }
 

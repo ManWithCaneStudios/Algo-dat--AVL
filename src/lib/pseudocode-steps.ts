@@ -1,20 +1,15 @@
 import { parentOf, type LeftRotation } from "./rotation";
 import type { TreeNode } from "./search-tree";
 
-const ref = (node: TreeNode | undefined) => node ? `Knoten(${node.value})` : "LEER";
-
 /** A manual click is an observation/choice, never an automatic traversal. */
 export function manualVisitLines(node: TreeNode, target: number, first: boolean, root: number, insertion = false): string[] {
-  const side = target < node.value ? "left" : "right";
   return [
     ...(first ? [`Ziel ← ${target}`, `Suchstart ← Knoten(${root})`, "Pfad ← leere Liste"] : []),
     `gewählt ← Knoten(${node.value})`, "Pfad.anhängen(gewählt.wert)",
     `Ziel = gewählt.wert → ${target === node.value ? "wahr" : "falsch"}`,
     ...(target === node.value ? ["Suchziel an dieser Katze erreicht", "Pfad bleibt bis zum Bestätigen bearbeitbar"] : [
       `Ziel < gewählt.wert → ${target < node.value ? "wahr" : "falsch"}`,
-      `nächsterNachRegel ← gewählt.${side === "left" ? "links" : "rechts"}`,
-      `nächsterNachRegel ← ${ref(node[side])}`,
-      node[side] ? "Warte auf die nächste Knotenauswahl" : insertion ? "Nächster Schritt: Einfügeplatz auswählen" : "Hier endet der Suchast am leeren Platz",
+      insertion ? "Warte auf die nächste Knotenauswahl oder die Auswahl eines Einfügeplatzes" : "Warte auf die nächste Knotenauswahl",
     ]),
   ];
 }

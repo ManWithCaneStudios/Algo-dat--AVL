@@ -14,7 +14,7 @@
 | --- | --- |
 | 1.1 Suchbäume erkennen | Pseudocode absichtlich ausgeblendet: Klassifizierungsaufgabe. Antworten werden gespeichert. |
 | 1.2 Fehler finden | Pseudocode absichtlich ausgeblendet: Markierungsaufgabe. Mehrfachauswahl bleibt möglich. |
-| 1.3 Suchpfad | Ziel und Suchstart initialisieren, tatsächlich gewählten Knoten übernehmen, an Pfad anhängen, Gleichheit und Größenvergleich zeigen. Regelgemäßes nächstes Kind einschließlich LEER darstellen. Kein automatischer Sprung und keine vorzeitige Pfadkorrektur. |
+| 1.3 Suchpfad | Ziel und Suchstart initialisieren, tatsächlich gewählten Knoten übernehmen, an Pfad anhängen, Gleichheit und Größenvergleich zeigen. Keine Vorschau auf das nächste Kind, dessen Zahl oder einen leeren Folgeplatz; die nächste Auswahl bleibt beim Spieler. Kein automatischer Sprung und keine vorzeitige Pfadkorrektur. |
 | 2 Suchen und Tauschen | Automatische Vergleiche bis Treffer/LEER; Rücklauf der Markierung ausdrücklich als Animation, nicht als Backtracking des Suchalgorithmus. Tausch ändert nur Werte, keine Kindverbindungen oder Höhen. Bei Treffer wird zusätzlich die Ordnung des ganzen Baums geprüft. |
 | 3 Baumzuordnung | Pseudocode absichtlich ausgeblendet. Bewertung nach allen fünf Zuordnungen. |
 | 4 Balancefaktoren | Pseudocode wie bisher ausgeblendet. Vorhandene Berechnungsdefinitionen: Höhe(LEER)=0, Höhe=1+max, BF=rechts−links, AVL-Bedingung an jedem Knoten. Speicherung und Bewertung der Rechnung sind getrennt. |
