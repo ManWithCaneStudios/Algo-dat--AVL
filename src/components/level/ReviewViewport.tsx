@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Minus, Plus, RotateCcw } from "lucide-react";
-export default function ReviewViewport({ children }: { children: ReactNode }) {
+/** `compact`: a lower view, when more (e.g. the shelf) has to fit below the tree. */
+export default function ReviewViewport({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
  const frame=useRef<HTMLDivElement>(null);
  const content=useRef<HTMLDivElement>(null);
 
@@ -23,8 +24,8 @@ export default function ReviewViewport({ children }: { children: ReactNode }) {
  useEffect(()=>{const el=frame.current;if(!el)return;function wheel(e:WheelEvent){e.preventDefault();const rect=el!.getBoundingClientRect();zoom(Math.exp(-Math.max(-100,Math.min(100,e.deltaY))*.003),e.clientX-rect.left,e.clientY-rect.top);}el.addEventListener("wheel",wheel,{passive:false});return()=>el.removeEventListener("wheel",wheel);},[]);
  const button="code-history-button";
  return <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
- <div ref={frame} className="error-review-tree" role="region" aria-label="Baumansicht verschieben und zoomen" tabIndex={0}
- style={{overflow:"auto",height:"clamp(330px, 55vh, 600px)",flex:"none",touchAction:"none",userSelect:"none",cursor:"grab",borderRadius:10}}
+ <div ref={frame} className={`error-review-tree ${compact ? "error-review-tree-compact" : ""}`} role="region" aria-label="Baumansicht verschieben und zoomen" tabIndex={0}
+ style={{overflow:"auto",flex:"none",touchAction:"none",userSelect:"none",cursor:"grab",borderRadius:10}}
  onPointerDown={e=>{if(e.button!==0)return;drag.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.style.cursor="grabbing";}}
  onPointerMove={e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;const x=e.clientX-d.x,y=e.clientY-d.y;drag.current={id:d.id,x:e.clientX,y:e.clientY};setView(v=>({...v,x:v.x+x,y:v.y+y}));}}
  onPointerUp={e=>{drag.current=undefined;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);e.currentTarget.style.cursor="grab";}}

@@ -41,9 +41,20 @@ export default function SearchPathChallenge() {
     setError("");
   }
 
+  /** For the review: where the walk left the search path, and which way it should have gone there. */
+  function pathHints() {
+    let same = 0;
+    while (same < path.length && same < expectedPath.length && path[same] === expectedPath[same]) same++;
+    const at = expectedPath[same - 1];
+    const badges: Record<number, string> = same === 0 ? { [tree.value]: "Start an der Wurzel" }
+      : same < expectedPath.length ? { [at]: `${target} ${target < at ? "<" : ">"} ${at} → ${target < at ? "links" : "rechts"}` }
+      : { [target]: `${target} gefunden: Ende` };
+    return { badges, references: expectedPath.slice(same), focus: [...new Set([...path, ...expectedPath])] };
+  }
+
   function confirm() {
     if (!path.length || complete) return;
-    if (!checkPart(1, `path-${round}`, found ? [] : [{tree,title:`Suchpfad · Baum ${round+1}`,why:`Die Suche nach ${target} beginnt an der Wurzel; kleinere Zahlen führen nach links, größere nach rechts. Bei Gleichheit endet sie.`,choice:path.join(" → "),correct:expectedPath.join(" → "),values:path.filter((v,i)=>v!==expectedPath[i]),selected:path}])) {
+    if (!checkPart(1, `path-${round}`, found ? [] : [{tree,title:`Suchpfad · Baum ${round+1}`,why:`Die Suche nach ${target} beginnt an der Wurzel; kleinere Zahlen führen nach links, größere nach rechts. Bei Gleichheit endet sie.`,choice:path.join(" → "),correct:expectedPath.join(" → "),values:path.filter((v,i)=>v!==expectedPath[i]),selected:path,...pathHints()}])) {
       setError("Der Weg stimmt noch nicht. Nimm mit „Rückgängig“ Schritte zurück und prüfe erneut.");
       return;
     }

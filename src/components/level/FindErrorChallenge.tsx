@@ -99,7 +99,7 @@ export default function FindErrorChallenge() {
               onSelectNode={finished ? undefined : toggle}
               selectedValues={finished ? answers[current] : selection} />
           </div>
-        </> : <ErrorReview cases={errorTrees.flatMap(({tree,wrongValues},i)=>isCorrect(answers[i],i)?[]:[{tree,title: `Baum ${i+1}`,selected:answers[i],values:[...new Set([...wrongValues,...answers[i].filter(v=>!wrongValues.includes(v))])],choice:answers[i].join(", ")||"Keine Katze",correct:wrongValues.join(", "),why:findTreeErrors(tree).map(error=>error.explanation).join(" ")}])} onRetry={reset} onClose={()=>setPhase("answering")} />}
+        </> : <ErrorReview cases={errorTrees.flatMap(({tree,wrongValues},i)=>isCorrect(answers[i],i)?[]:[{tree,title: `Baum ${i+1}`,order:true,selected:answers[i],values:[...new Set([...wrongValues,...answers[i].filter(v=>!wrongValues.includes(v))])],choice:answers[i].join(", ")||"Keine Katze",correct:wrongValues.join(", "),why:findTreeErrors(tree).map(error=>error.explanation).join(" ")}])} onRetry={reset} onClose={()=>setPhase("answering")} />}
       </div>
     </LevelScreen>
   );

@@ -394,21 +394,122 @@ body {
 .hint-close { position: absolute; right: 12%; top: 43px; display: flex; align-items: center; justify-content: center; border: 1.5px solid #252525; border-radius: 50%; width: 38px; height: 38px; }
 .hint-close:focus-visible { outline: 2px solid var(--color-forest); outline-offset: 3px; }
 @media (max-width: 480px) { .hint-bulb { padding: 42px 12% 170px; } .hint-paper { padding: 18px; border-radius: 42px; min-height: 170px; } .hint-close { top: 20px; right: 10%; } }
-.error-review { width: min(96vw, 1000px); max-height: 94dvh; margin: auto; padding: 9px; overflow: auto; border: 0; outline: 2px solid #633033; outline-offset: -15px; border-radius: 28px; background: #efccbf; color: #47262a; }
+/* Like the result card: a transparent dialog leaves room for the vine over the card's top-left corner. */
+.error-review { width: min(98vw, 1080px); max-height: 96dvh; margin: auto; padding: 20px 20px 8px; overflow: auto; border: 0; background: transparent; color: #47262a; }
+.error-review-card { position: relative; padding: 9px; border-radius: 28px; outline: 2px solid #633033; outline-offset: -15px; background: #efccbf; }
 .error-review::backdrop { background: #17171799; backdrop-filter: blur(2px); }
-.error-review-header { position: relative; overflow: visible; min-height: 92px; display: flex; justify-content: center; padding: 26px 48px 12px; }
-.error-review-header h2 { position: relative; border: 1.5px solid #5c3c25; border-radius: 12px; background: #e8b786; padding: 12px 24px; font-size: 19px; font-weight: 900; }
+.error-review-header { position: relative; overflow: visible; min-height: 84px; display: flex; justify-content: center; padding: 24px 48px 10px; }
+.error-review-header h2 { position: relative; border: 1.5px solid #5c3c25; border-radius: 12px; background: #e8b786; padding: 11px 24px; font-size: 19px; font-weight: 900; }
 .error-review-header h2::before,.error-review-header h2::after { content: ""; position: absolute; width: 5px; height: 56px; top: -45px; background: repeating-linear-gradient(35deg,#86643c 0 3px,#d8bb82 3px 6px); border: 1px solid #715032; border-radius: 3px; }
 .error-review-header h2::before { left: 14px; } .error-review-header h2::after { right: 14px; }
-.error-review-close { position: absolute; top: 14px; right: 14px; border: 1px solid #633033; border-radius: 50%; padding: 6px; }
-.error-review-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, .65fr); gap: 12px; padding: 0 16px; }
+.error-review-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, .62fr); gap: 12px; padding: 0 16px; }
 .error-review-picture,.error-review-explanation { min-width: 0; padding: 14px; border-radius: 12px; background: #f3eee2; }
-.error-review-picture { display: flex; flex-direction: column; padding-bottom: 5px; }
-.error-review-tree { position: relative; min-height: 330px; flex: 1; }
+.error-review-picture { display: flex; flex-direction: column; padding-bottom: 6px; overflow: hidden; }
+.error-review-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.error-review-title h3 { font-weight: 800; }
+.error-review-count { border-radius: 999px; background: #f0e4d7; padding: 2px 10px; font-size: 12px; font-weight: 800; color: #633033; }
+.error-review-stage { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.error-review-tree { position: relative; flex: 1; height: clamp(330px, 55vh, 600px); }
+.error-review-tree-compact { height: clamp(240px, 40vh, 440px); }
+.error-review-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding-top: 4px; font-size: 12px; font-weight: 700; color: #6b4a45; }
+.error-review-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.error-review-key { display: inline-block; width: 16px; height: 16px; border-radius: 50%; }
+.error-review-key-error { border: 3px solid #ad493b; background: #b84d3212; }
+.error-review-key-reference { border: 3px dashed #4f6b4f; background: #4f6b4f10; }
+.error-review-shelf { margin-top: 6px; border-radius: 10px; background: var(--color-blush); padding: 8px; font-size: 14px; }
+.error-review-shelf-tree { position: relative; height: 150px; pointer-events: none; }
+.error-review-shelf-tree svg { width: 100%; height: 100%; }
+.error-review-key-selected { border: 3px solid #d9b93a; background: #fff6b5; }
 .error-review-explanation { display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; }
-.error-review-note { background: #f0e4d7; border-radius: 9px; padding: 10px; }
-.error-review-dot { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border: 2px solid #ad493b; border-radius: 50%; }
-@media (max-width: 650px) { .error-review-body { grid-template-columns: 1fr; padding: 0 10px; } .error-review-tree { min-height: 260px; } }
+.error-review-question { font-weight: 800; }
+.error-review-tip { border-radius: 10px; background: #f0e4d7; padding: 10px 12px; color: #4a3a33; }
+.error-review-tip strong { color: #47262a; }
+.review-answer { display: grid; grid-template-columns: 28px 1fr; align-items: start; gap: 10px; border-radius: 10px; padding: 9px 12px; }
+.review-answer strong { display: block; font-size: 12px; letter-spacing: .02em; }
+.review-answer-wrong { background: #f6e0d7; }
+.review-answer-right { background: #e3e9da; color: #263d31; }
+.review-answer-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fffdf7; }
+.review-answer-wrong .review-answer-icon { background: #ad493b; }
+.review-answer-right .review-answer-icon { background: #3d5a48; }
+.review-answer-wrong .review-answer-text { text-decoration: line-through; text-decoration-color: #ad493bcc; text-decoration-thickness: 2px; }
+.review-answer-text { font-weight: 700; overflow-wrap: anywhere; }
+/* The mentor cat sits at the bottom of the panel and explains the mistake in a speech bubble. */
+.review-mentor-scene { position: relative; margin: auto 0 0; padding-top: 6px; display: flex; flex-direction: column; align-items: stretch; }
+.review-bubble { position: relative; margin: 0 0 16px; border: 2px solid #d9c3a9; border-radius: 18px; background: #fffdf7; padding: 12px 15px; color: #3b2a26; box-shadow: 0 3px 0 #e8d8c3; transform-origin: 80% 110%; }
+.review-bubble::before,.review-bubble::after { content: ""; position: absolute; right: 58px; width: 0; height: 0; border-style: solid; }
+.review-bubble::before { bottom: -18px; border-width: 18px 2px 0 18px; border-color: #d9c3a9 transparent transparent transparent; }
+.review-bubble::after { bottom: -13px; right: 60.5px; border-width: 14px 1px 0 14px; border-color: #fffdf7 transparent transparent transparent; }
+.review-mentor { align-self: flex-end; width: clamp(104px, 8vw, 150px); height: auto; margin-right: 16px; transform-origin: 50% 100%; }
+@media (min-width: 1400px) { .review-bubble { font-size: 15px; padding: 14px 17px; } .review-bubble::before { right: 72px; } .review-bubble::after { right: 74.5px; } }
+.error-review-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 18px 16px; }
+.error-review-footer-single { justify-content: center; }
+.review-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.review-steps .code-history-button svg { flex: none; }
+.review-paws { display: flex; align-items: center; gap: 8px; padding: 0 6px; }
+.review-paw { display: block; width: 36px; height: 36px; border-radius: 50%; transition: transform 200ms ease, opacity 200ms ease; transform: translateY(calc(var(--step, 0) * 1px)) rotate(calc(var(--turn, 0) * 1deg)); }
+/* Paw prints walk: every other one is set a little higher and turned the other way. */
+.review-paws li:nth-child(odd) .review-paw { --step: 4; --turn: -14; }
+.review-paws li:nth-child(even) .review-paw { --step: -4; --turn: 14; }
+.review-paw img { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 0 2px #dcc5ae; }
+.review-paw[data-seen="true"]:not([aria-current]) { opacity: .5; }
+.review-paw[aria-current] { transform: translateY(calc(var(--step, 0) * 1px)) rotate(calc(var(--turn, 0) * 1deg)) scale(1.28); }
+.review-paw:hover { opacity: 1; }
+.review-paw:focus-visible { outline: 2px solid var(--color-forest); outline-offset: 3px; }
+.review-retry { min-width: 150px; min-height: 40px; font-size: 13px; }
+.error-review-reopen { position: fixed; z-index: 40; right: 20px; bottom: 20px; min-height: 42px; gap: 8px; padding: 5px 14px 5px 6px; box-shadow: 0 4px 14px #2b252133; }
+.error-review-reopen-paw { width: 30px; height: 30px; border-radius: 50%; }
+.result-paws { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.result-paw { width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 2px #dcc5ae; }
+.result-paws .result-paw:nth-child(odd) { transform: translateY(3px) rotate(-14deg); }
+.result-paws .result-paw:nth-child(even) { transform: translateY(-3px) rotate(14deg); }
+.result-paw-more,.result-paw-count { font-size: 12px; font-weight: 800; color: #633033; }
+.result-paw-count { margin-left: 4px; }
+@media (max-width: 650px) {
+  .error-review-body { grid-template-columns: 1fr; padding: 0 10px; }
+  .error-review-tree, .error-review-tree-compact { height: clamp(200px, 30vh, 300px); }
+  .review-step-label { display: none; }
+  .review-steps .code-history-button { min-width: 40px; }
+  .review-steps { flex-wrap: nowrap; }
+  .review-mentor { width: 84px; }
+  .review-bubble::before { right: 44px; } .review-bubble::after { right: 46.5px; }
+  .error-review-footer { justify-content: center; padding: 12px 10px 16px; }
+  .review-steps { justify-content: center; }
+}
+
+/* Fehlerauswertung in motion: the sign swings in, the tree slides to the next mistake, the cats that are
+   not involved step back, the wrong cat wobbles, and the mentor hops as it starts to explain. */
+.error-review[open] .error-review-card { animation: result-pop 480ms cubic-bezier(.25, 1.4, .5, 1) both; }
+.error-review-header h2 { transform-origin: 50% -45px; animation: result-sign 950ms ease-out 150ms both; }
+.error-review-stage { animation: review-slide 420ms cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes review-slide { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 36px)); } }
+.error-review .tree-cat[data-dim="true"] { animation: review-dim 700ms ease 350ms both; }
+@keyframes review-dim { from { opacity: 1; } }
+.error-review .tree-cat[data-error="true"] .tree-cat-body { transform-box: fill-box; transform-origin: 50% 100%; animation: review-wobble 820ms ease-in-out 700ms 2; }
+@keyframes review-wobble {
+  0%, 100% { transform: none; }
+  20% { transform: rotate(-6deg); }
+  45% { transform: rotate(5deg); }
+  68% { transform: rotate(-3deg); }
+  86% { transform: rotate(1.5deg); }
+}
+.error-review .tree-error-ring { transform-box: fill-box; transform-origin: center; animation: review-ring 1.4s ease-in-out 500ms 2; }
+@keyframes review-ring { 50% { transform: scale(1.07); stroke-width: 5; } }
+.error-review .tree-reference-ring { animation: review-march 1.6s linear infinite; }
+@keyframes review-march { to { stroke-dashoffset: -32; } }
+.review-bubble { animation: review-bubble 480ms cubic-bezier(.3, 1.5, .5, 1) 250ms both; }
+@keyframes review-bubble { from { opacity: 0; transform: scale(.7); } }
+.review-mentor { animation: result-hop 720ms ease-out both; }
+.review-paw[aria-current] img { animation: review-paw 520ms cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes review-paw { from { transform: scale(.4); } }
+.review-retry-ready { animation: review-ready 1.8s ease-in-out 900ms 2; }
+@keyframes review-ready { 50% { box-shadow: 0 0 0 6px #30493f33; } }
+.result-paw,.result-paw-count,.result-paw-more { animation: result-paw 380ms cubic-bezier(.3, 1.6, .5, 1) calc(600ms + var(--i, 0) * 170ms) both; }
+@keyframes result-paw { from { opacity: 0; scale: .2; } }
+@media (prefers-reduced-motion: reduce) {
+  .error-review[open] .error-review-card, .error-review-header h2, .error-review-stage, .error-review .tree-cat[data-dim="true"], .error-review .tree-cat[data-error="true"] .tree-cat-body,
+  .error-review .tree-error-ring, .error-review .tree-reference-ring, .review-bubble, .review-mentor, .review-paw[aria-current] img, .review-retry-ready,
+  .result-paw, .result-paw-count, .result-paw-more { animation: none; }
+}
 .result-dialog { position: relative; width: min(90vw,440px); max-height: 92dvh; overflow-y: auto; margin: auto; padding: 18px 22px 24px; border: 0; border-radius: 27px; outline: 3px solid var(--result-outline); outline-offset: -12px; background: var(--result-bg); color: #24241e; }
 .result-win { --result-bg: #cbd0b8; --result-outline:#30493f; }
 .result-loss { --result-bg:#efccbf; --result-outline:#633033; }
@@ -494,3 +595,6 @@ body {
   .result-card, .result-sign h2, .result-plant, .result-star, .result-star-gold, .result-star-earned > svg:first-child, .result-win .result-mentor { animation: none; }
   .result-spark { display: none; }
 }
+.tree-cat[data-error="true"] .tree-badge rect { fill: #fbebe5; stroke: #ad493b; }
+.tree-cat[data-error="true"] .tree-badge text { fill: #7a2e26; }
+.tree-cat[data-reference="true"] .tree-badge rect { fill: #eef2e6; stroke: #4f6b4f; }

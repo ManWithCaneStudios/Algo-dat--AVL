@@ -24,6 +24,12 @@ type SearchTreeProps = {
   nodePopover?: { value: number; content: ReactNode };
   /** Every cat looks the same, so the body shape does not give away the balance factor. */
   neutralCats?: boolean;
+  /** Only these cats stay bright; the others step back (error review). */
+  focusValues?: number[];
+  /** Cats that frame a mistake get a dashed ring, e.g. the cat whose rule was broken. */
+  referenceValues?: number[];
+  /** Size of the labels under the cats, so they stay readable when the tree is shown small. */
+  badgeScale?: number;
 };
 
 function NodePopover({ svgRef, value, children }: { svgRef: RefObject<SVGSVGElement | null>; value: number; children: ReactNode }) {
@@ -104,7 +110,7 @@ function LiquidFill({ width, height, active, delay = 0, duration = 325, radius =
   </g>;
 }
 
-export default function SearchTree({ naturalSize = false, geometry = "search", decorationKey, tree, onSelectNode, selectedValue, selectedValues, pathValues = [], onSwapNodes, interactionDisabled = false, errorValues = [], nodeBadges, nodePopover, neutralCats = false }: SearchTreeProps) {
+export default function SearchTree({ naturalSize = false, geometry = "search", decorationKey, tree, onSelectNode, selectedValue, selectedValues, pathValues = [], onSwapNodes, interactionDisabled = false, errorValues = [], nodeBadges, nodePopover, neutralCats = false, focusValues, referenceValues = [], badgeScale: bs = 1 }: SearchTreeProps) {
   const patternId = useId().replaceAll(":", "");
   // The cat artwork follows the balance factor (slim / medium / round) unless it must stay neutral.
   const look = (node: TreeNode) => neutralCats ? 0 : treeHeight(node.right) - treeHeight(node.left);
@@ -142,15 +148,15 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
   const bottom = Math.max(...nodes.map(n => n.y)) + 65;
   const badgePositions=new Map<number,{x:number;y:number}>();
   // Labels are as wide as their text, so a short "BF 0" fits between two neighbouring cats.
-  const badgeWidth=(value:number)=>Math.max(64,Math.round(String(nodeBadges?.[value]??"").length*8.2+22));
+  const badgeWidth=(value:number)=>Math.max(64*bs,Math.round((String(nodeBadges?.[value]??"").length*8.2+22)*bs));
   // A label sits right under its own seat unless another cat, seat or label is in the way.
   const occupied:{x:number;y:number;w:number;h:number;owner?:number}[]=nodes.flatMap(p=>[{x:p.x-60,y:p.y-142,w:120,h:145,owner:p.node.value},{x:p.x-64,y:p.y,w:128,h:19,owner:p.node.value}]);
   const hits=(a:{x:number;y:number;w:number;h:number},b:{x:number;y:number;w:number;h:number})=>a.x<b.x+b.w+4&&a.x+a.w+4>b.x&&a.y<b.y+b.h+4&&a.y+a.h+4>b.y;
   for(const p of nodes){
     if(!nodeBadges?.[p.node.value])continue;
     const w=badgeWidth(p.node.value);
-    const candidates=[22,52,84,112].flatMap(dy=>[0,-90,90,-160,160].map(dx=>({x:p.x+dx-w/2,y:p.y+dy,w,h:24})));
-    const label=candidates.find(a=>!occupied.some(b=>b.owner!==p.node.value&&hits(a,b)))??{x:p.x-w/2,y:bottom+40+badgePositions.size*32,w,h:24};
+    const candidates=[22,22+30*bs,22+62*bs,22+90*bs].flatMap(dy=>[0,-90,90,-160,160].map(dx=>({x:p.x+dx-w/2,y:p.y+dy,w,h:24*bs})));
+    const label=candidates.find(a=>!occupied.some(b=>b.owner!==p.node.value&&hits(a,b)))??{x:p.x-w/2,y:bottom+40+badgePositions.size*32*bs,w,h:24*bs};
     badgePositions.set(p.node.value,{x:label.x+w/2,y:label.y});occupied.push(label);
   }
   const leftmost = Math.min(...nodes.map(node => node.x));
@@ -159,7 +165,7 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
   const viewRight = Math.max(800, rightmost + 76, ...[...badgePositions].map(([value,p])=>p.x+badgeWidth(value)/2+12));
   const baseLeft = Math.min(70, leftmost - 16);
   const baseRight = Math.max(730, rightmost + 16);
-  const contentBottom=Math.max(bottom+20,...[...badgePositions.values()].map(p=>p.y+36));
+  const contentBottom=Math.max(bottom+20,...[...badgePositions.values()].map(p=>p.y+36*bs));
   return (<>
     <svg ref={svgRef} viewBox={`${viewLeft} 0 ${viewRight - viewLeft} ${contentBottom}`} role="group" aria-label="Kratzbaum mit nummerierten Katzen" className="challenge-tree-image" style={naturalSize ? {position:"relative",width:viewRight-viewLeft,height:contentBottom,maxWidth:"none",display:"block"} : undefined}>
       <title>Prüfe die Zahlen im gesamten linken und rechten Teilbaum.</title>
@@ -216,6 +222,8 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
           aria-label={`Katze ${node.value} auswählen`}
           data-cat-value={node.value}
           data-error={errorValues.includes(node.value)}
+          data-dim={focusValues ? !focusValues.includes(node.value) : undefined}
+          data-reference={referenceValues.includes(node.value) || undefined}
           aria-pressed={selectedValues ? selectedValues.includes(node.value) : activeValue === node.value}
           className="tree-cat tree-cat-button"
           data-highlighted={drag?.value === node.value || drag?.over === node.value || (selectedValues ? selectedValues.includes(node.value) : activeValue === node.value)}
@@ -223,7 +231,7 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
             touchAction: onSwapNodes ? "none" : undefined,
             cursor: interactionDisabled ? "default" : onSwapNodes ? "grab" : undefined,
             transform: drag?.value === node.value && drag.moved ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined,
-            opacity: drag?.value === node.value && drag.moved ? .75 : 1,
+            opacity: drag?.value === node.value && drag.moved ? .75 : focusValues && !focusValues.includes(node.value) ? .38 : 1,
             pointerEvents: drag?.value === node.value && drag.moved ? "none" : undefined,
           }}
           onPointerDown={event => {
@@ -269,6 +277,7 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
           }}
         >
           <rect x={x - 60} y={y - 143} width="120" height="146" fill="transparent" />
+          <g className="tree-cat-body">
           <image className="tree-cat-outline" aria-hidden="true" pointerEvents="none" filter={`url(#${patternId}-selected)`} transform={`translate(0 ${catSpriteOffset(look(node))})`} href={catSprite(look(node))} x={x - 56} y={y - 140} width="112" height="142" preserveAspectRatio="xMidYMax meet" />
           <image className="tree-cat-sprite" transform={`translate(0 ${catSpriteOffset(look(node))})`} href={catSprite(look(node))} x={x - 56} y={y - 140} width="112" height="142" preserveAspectRatio="xMidYMax meet" />
           {/* The gold loop visibly connects the number tag to the scarf. */}
@@ -281,13 +290,15 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
             fontWeight="800" fill="#263d31"
             style={{ fontVariantNumeric: "tabular-nums" }}
           >{node.value}</text></g>
-          {errorValues.includes(node.value) && <ellipse cx={x} cy={y + catErrorRing(look(node)).cy} rx={catErrorRing(look(node)).rx} ry={catErrorRing(look(node)).ry} fill="#b84d32" fillOpacity=".07" stroke="#ad493b" strokeWidth="3" pointerEvents="none" />}
-          {errorValues.includes(node.value) && <circle cx={x + catErrorRing(look(node)).rx * Math.SQRT1_2} cy={y + catErrorRing(look(node)).cy - catErrorRing(look(node)).ry * Math.SQRT1_2} r="7" fill="#b84d32" stroke="#fff8e9" strokeWidth="2" />}
-          {nodeBadges?.[node.value] && <g pointerEvents="none">
+          </g>
+          {referenceValues.includes(node.value) && !errorValues.includes(node.value) && <ellipse className="tree-reference-ring" cx={x} cy={y + catErrorRing(look(node)).cy} rx={catErrorRing(look(node)).rx} ry={catErrorRing(look(node)).ry} fill="#4f6b4f" fillOpacity=".06" stroke="#4f6b4f" strokeWidth="3" strokeDasharray="9 7" strokeLinecap="round" pointerEvents="none" />}
+          {errorValues.includes(node.value) && <ellipse className="tree-error-ring" cx={x} cy={y + catErrorRing(look(node)).cy} rx={catErrorRing(look(node)).rx} ry={catErrorRing(look(node)).ry} fill="#b84d32" fillOpacity=".07" stroke="#ad493b" strokeWidth="3" pointerEvents="none" />}
+          {errorValues.includes(node.value) && <circle className="tree-error-dot" cx={x + catErrorRing(look(node)).rx * Math.SQRT1_2} cy={y + catErrorRing(look(node)).cy - catErrorRing(look(node)).ry * Math.SQRT1_2} r="7" fill="#b84d32" stroke="#fff8e9" strokeWidth="2" />}
+          {nodeBadges?.[node.value] && <g className="tree-badge" pointerEvents="none">
             {(badgePositions.get(node.value)!.x!==x||badgePositions.get(node.value)!.y!==y+22)&&<path d={`M${x} ${y+19} L${badgePositions.get(node.value)!.x} ${badgePositions.get(node.value)!.y}`} fill="none" stroke="#a7b6a1" strokeWidth="1" />}
             <g transform={`translate(${badgePositions.get(node.value)!.x} ${badgePositions.get(node.value)!.y})`}>
-              <rect x={-badgeWidth(node.value)/2} width={badgeWidth(node.value)} height={24} rx={8} fill="#faf6ec" stroke="#a7b6a1" />
-              <text y={16} textAnchor="middle" fontSize={13} fontWeight={700} fill="#263d31">{nodeBadges[node.value]}</text>
+              <rect x={-badgeWidth(node.value)/2} width={badgeWidth(node.value)} height={24*bs} rx={8*bs} fill="#faf6ec" stroke="#a7b6a1" strokeWidth={bs} />
+              <text y={16*bs} textAnchor="middle" fontSize={13*bs} fontWeight={700} fill="#263d31">{nodeBadges[node.value]}</text>
             </g>
           </g>}
         </g>

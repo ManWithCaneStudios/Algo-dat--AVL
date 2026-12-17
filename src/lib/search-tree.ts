@@ -96,11 +96,13 @@ export const exampleTrees: TreeNode[] = [
   { value: 30, right: { value: 50, right: { value: 75 } } },
 ];
 
-export function findTreeErrors(node: TreeNode | undefined, min = -Infinity, max = Infinity): { value: number; explanation: string }[] {
+/** `bound` is the ancestor whose rule the cat breaks; `side` is the subtree of that ancestor it sits in. */
+export type TreeError = { value: number; explanation: string; bound: number; side: "left" | "right" };
+export function findTreeErrors(node: TreeNode | undefined, min = -Infinity, max = Infinity): TreeError[] {
   if (!node) return [];
-  const errors: { value: number; explanation: string }[] = [];
-  if (node.value <= min) errors.push({ value: node.value, explanation: `Katze ${node.value} sitzt im rechten Teilbaum von ${min}. Dort müssen alle Zahlen größer als ${min} sein.` });
-  else if (node.value >= max) errors.push({ value: node.value, explanation: `Katze ${node.value} sitzt im linken Teilbaum von ${max}. Dort müssen alle Zahlen kleiner als ${max} sein.` });
+  const errors: TreeError[] = [];
+  if (node.value <= min) errors.push({ value: node.value, bound: min, side: "right", explanation: `Katze ${node.value} sitzt im rechten Teilbaum von ${min}. Dort müssen alle Zahlen größer als ${min} sein.` });
+  else if (node.value >= max) errors.push({ value: node.value, bound: max, side: "left", explanation: `Katze ${node.value} sitzt im linken Teilbaum von ${max}. Dort müssen alle Zahlen kleiner als ${max} sein.` });
   return [...errors, ...findTreeErrors(node.left, min, Math.min(max, node.value)), ...findTreeErrors(node.right, Math.max(min, node.value), max)];
 }
 

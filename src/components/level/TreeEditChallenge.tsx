@@ -175,11 +175,15 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious, onLevel
     else if(before){const target=findNode(before,value)!;expected=target.left&&target.right?replaceWithSuccessor(before,value).tree:replaceNode(before,value,target.left??target.right);}
     const equal=(a:TreeNode|undefined,b:TreeNode|undefined):boolean=>!a||!b?a===b:a.value===b.value&&equal(a.left,b.left)&&equal(a.right,b.right);
     const issues:string[]=[];
-    if(!equal(state.tree,expected)||state.gap!==undefined)issues.push(kind==="insert"?`Katze ${value} wurde nicht am Ende ihres Suchpfads eingefügt. Richtig ist der freie ${sideAdj(spot.side)} Platz an Katze ${spot.parent}.`:`Katze ${value} sollte gelöscht werden. Bei einem Kind rückt das Kind mit seinem Ast nach; bei zwei Kindern der kleinste Wert im rechten Teilbaum.`);
+    const misplaced=!equal(state.tree,expected)||state.gap!==undefined;
+    if(misplaced)issues.push(kind==="insert"?`Katze ${value} wurde nicht am Ende ihres Suchpfads eingefügt. Richtig ist der freie ${sideAdj(spot.side)} Platz an Katze ${spot.parent}.`:`Katze ${value} sollte gelöscht werden. Bei einem Kind rückt das Kind mit seinem Ast nach; bei zwei Kindern der kleinste Wert im rechten Teilbaum.`);
     if(data.followPath&&(state.path.length!==spot.path.length||state.path.some((v,i)=>v!==spot.path[i])))issues.push(`Dein Suchpfad: ${state.path.join(" → ")||"leer"}. Richtig ist ${spot.path.join(" → ")}: kleinere Werte führen nach links, größere nach rechts.`);
     const changed=changedCats(before,expected),wanted=data.mark==="changed"?changed.map(c=>c.value):unbalancedCats(expected).map(c=>c.value);
     if(data.mark){for(const cat of wanted.filter(v=>!state.marked.includes(v))){const c=changed.find(c=>c.value===cat);issues.push(data.mark==="changed"?`Katze ${cat} fehlt: BF vorher ${c?signed(c.before):"?"}, danach ${c?signed(c.after):"?"}.`:`Katze ${cat} fehlt: Ihr BF liegt außerhalb von −1 bis +1.`);}for(const cat of state.marked.filter(v=>!wanted.includes(v)))issues.push(`Katze ${cat} wurde zu Unrecht markiert.`);}
-    const right=checkPart(info.level,`edit-${step}-${round}`,issues.length?[{tree:state.tree,title:`${info.title} · Teil ${step+1}, Baum ${round+1}`,why:issues.join(" "),selected:state.marked,values:[...new Set([...wanted,...state.marked])],showBalance:!!data.mark,correct:data.mark?`Zu markieren: ${wanted.join(", ")||"keine Katze"}`:undefined}]:[]);
+    // In the review the cat in question gets a red ring; for an insertion the right parent shows where it belongs.
+    const present=misplaced&&!!findNode(state.tree,value),hint=misplaced&&kind==="insert"&&spot.parent!==undefined;
+    const right=checkPart(info.level,`edit-${step}-${round}`,issues.length?[{tree:state.tree,title:`${info.title} · Teil ${step+1}, Baum ${round+1}`,why:issues.join(" "),selected:state.marked,values:[...new Set([...wanted,...state.marked,...(present?[value]:[])])],showBalance:!!data.mark,correct:data.mark?`Zu markieren: ${wanted.join(", ")||"keine Katze"}`:undefined,
+      references:hint?[spot.parent!]:undefined,tip:hint?"Eine neue Katze folgt ihrem Suchpfad bis zum ersten freien Platz.":undefined,badges:misplaced?{...(present?{[value]:kind==="insert"?"falscher Platz":"sollte weg"}:{}),...(hint?{[spot.parent!]:`hier ${spot.side==="left"?"links":"rechts"} einfügen`}:{})}:undefined}]:[]);
     if(right)onNext();
     else{setMessage(`${issues.join(" ")} Korrigiere es mit „Rückgängig“ und bestätige erneut.`);setTone("error");setDetails([]);}
   }
