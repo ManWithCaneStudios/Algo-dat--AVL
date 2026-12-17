@@ -1,6 +1,5 @@
 "use client";
 import { noteMistake } from "@/lib/progress";
-import ResultDialog from "./ResultDialog";
 import ErrorReview from "./ErrorReview";
 import { recordCode, ORDER_CODE } from "@/lib/pseudocode";
 
@@ -24,7 +23,7 @@ const steps = [
 export default function SearchTreeChallenge() {
   const { exampleTrees } = useTutorialExercises();
   const [answers, setAnswers] = useState<boolean[]>([]);
-  const [phase, setPhase] = useState<"answering" | "review" | "complete">("answering");
+  const [phase, setPhase] = useState<"answering" | "review">("answering");
   const [nextTask, setNextTask] = useState(false);
   const finished = answers.length === exampleTrees.length;
   const current = Math.min(answers.length, exampleTrees.length - 1);
@@ -48,10 +47,10 @@ export default function SearchTreeChallenge() {
   return (
     <LevelScreen level={1} title="Suchbäume" tutorialAudioId={"1.1"} tutorialSteps={steps} wideWorkspace
       onDevSkip={() => setNextTask(true)}
-      onUndo={undo} undoDisabled={answers.length === 0 || phase === "complete"}
+      onUndo={undo} undoDisabled={answers.length === 0}
       onConfirm={confirm} confirmDisabled={!finished || phase !== "answering"}
       task={<TaskCard level={1} part={0} title="Suchbäume erkennen"
-        todo={phase === "complete" ? "Alle fünf richtig! Weiter zu 1.2." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine fünf Antworten mit „Bestätigen“." : "Ist dieser Kratzbaum ein Suchbaum? Triff deine Entscheidung unten in der Karte."}
+        todo={phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine fünf Antworten mit „Bestätigen“." : "Ist dieser Kratzbaum ein Suchbaum? Triff deine Entscheidung unten in der Karte."}
         rule="Links nur kleinere, rechts nur größere Zahlen, und zwar im ganzen Teilbaum." />}
       controls={<>
         <TreeProgress current={Math.min(answers.length + 1, exampleTrees.length)} total={exampleTrees.length} />
@@ -64,13 +63,12 @@ export default function SearchTreeChallenge() {
         </>}
         {phase === "answering" && finished && <p role="status">Alle fünf Antworten sind ausgewählt. Prüfe sie mit „Bestätigen“.<span className="mt-1 block text-[0.85em] text-ink/70">Mit „Rückgängig“ kannst du sie noch ändern.</span></p>}
         {phase === "review" && <p role="status">{correct} von 5 richtig. Die Erklärungen stehen beim Baum.</p>}
-        {phase === "complete" && <p role="status">Alle fünf richtig!</p>}
       </>}
     >
       <div className="challenge-workspace">
         {phase === "answering" ? <>
           <div className="challenge-tree" key={current}><SearchTree tree={exampleTrees[current]} /></div>
-        </> : phase === "review" ? <ErrorReview cases={exampleTrees.flatMap((tree,i)=>answers[i]===isSearchTree(tree)?[]:[{tree,title: `Baum ${i+1}`,choice: answers[i]?"Suchbaum":"Kein Suchbaum",correct: isSearchTree(tree)?"Suchbaum":"Kein Suchbaum",why: explainTree(tree)??"Alle Werte links sind kleiner, alle rechts größer. Diese Regel gilt an jeder Katze im gesamten Teilbaum."}])} onRetry={()=>{setAnswers([]);setPhase("answering");}} /> : <ResultDialog won title="Suchbäume erkannt!" text="Alle fünf Antworten sind richtig. Du erkennst jetzt binäre Suchbäume. Weiter geht es mit Fehler finden." onContinue={()=>setNextTask(true)} />}
+        </> : <ErrorReview cases={exampleTrees.flatMap((tree,i)=>answers[i]===isSearchTree(tree)?[]:[{tree,title: `Baum ${i+1}`,choice: answers[i]?"Suchbaum":"Kein Suchbaum",correct: isSearchTree(tree)?"Suchbaum":"Kein Suchbaum",why: explainTree(tree)??"Alle Werte links sind kleiner, alle rechts größer. Diese Regel gilt an jeder Katze im gesamten Teilbaum."}])} onRetry={()=>{setAnswers([]);setPhase("answering");}} onClose={()=>setPhase("answering")} />}
       </div>
     </LevelScreen>
   );

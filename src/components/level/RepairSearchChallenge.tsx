@@ -10,7 +10,7 @@ import { useTutorialExercises } from "./TutorialExercises";
 import SearchTree from "./SearchTree";
 import TreeCategoryChallenge from "./TreeCategoryChallenge";
 import TaskCard from "./TaskCard";
-import { CardHeading, CardMessage, cardButton, cardPrimary } from "./ControlCard";
+import { CardHeading, CardMessage, cardPrimary } from "./ControlCard";
 
 const steps = (target: number) => [
   "Die Katzen wurden bereits in Suchbäumen einsortiert. Trotzdem kommt es noch vor, dass eine Katze nicht gefunden werden kann, obwohl sie sich im Baum befindet. Offenbar haben sich beim Aufbau Fehler eingeschlichen.",
@@ -95,13 +95,6 @@ export default function RepairSearchChallenge() {
     setMessage(`Katzen ${first} und ${second} getauscht. Klicke auf „Suchen“, um den neuen Weg zu prüfen.`);
   }
 
-  function reset() {
-    recordCode(2, "Aufgabe zurücksetzen", ["Baum ← Ausgangsbaum", "Tauschverlauf ← leere Liste", "Pfad ← leere Liste", "Auswahl ← LEER", "Suchstatus ← bereit"]);
-    setTree(repairChallenge.tree); setHistory([]); setPath([]); setStatus("idle");
-    setHasSearched(false); setSelected(undefined); setScene(previous => previous + 1);
-    setMessage(`Klicke auf „Suchen“ und beobachte den Weg zu Katze ${target}.`);
-  }
-
   function search() {
     recordCode(2, "Suche starten", [`Ziel ← ${target}`, "aktuell ← Wurzel"]);
     setPath([]); setSelected(undefined); setScene(previous => previous + 1); setStatus("searching"); setMessage("Die Suche startet bei der Wurzel …");
@@ -134,10 +127,6 @@ export default function RepairSearchChallenge() {
         <p className="mt-[max(4px,calc(8*var(--u)))] rounded-[max(10px,calc(14*var(--u)))] bg-[#f0e6dc] px-3 py-[max(6px,calc(10*var(--u)))]">{path.length ? path.join(" → ") : "Noch kein Suchpfad"}</p>
       </div>
       <CardMessage tone={status === "failed" || status === "invalid" ? "error" : status === "found" ? "success" : "info"}>{message}</CardMessage>
-      {status === "found" && <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" onClick={() => setNextLevel(true)} className={cardPrimary}>Weiter zu Level 3</button>
-        <button type="button" onClick={reset} className={cardButton}>Aufgabe wiederholen</button>
-      </div>}
     </>}
   >
     <div className="challenge-workspace">

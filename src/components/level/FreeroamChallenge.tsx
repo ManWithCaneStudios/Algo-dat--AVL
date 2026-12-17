@@ -4,11 +4,11 @@ import { recordCode, codeVisit, codeSwap, codeRotation, codeAttach, ORDER_CODE, 
 
 import { useId, useEffect, useRef, useState, type FormEvent } from "react";
 import { RefreshCw, RotateCcw, Search } from "lucide-react";
-import { explainTree, findImbalance, isSearchTree, traceSearch } from "@/lib/search-tree";
+import { explainTree, findImbalance, isSearchTree, signed, traceSearch, type TreeNode } from "@/lib/search-tree";
 import type { BranchSide } from "@/lib/rotation";
 import { attachInventory, generateFreeroam, insertBasket, removeCat, rotateUp, swapCats, treeValues, type FreeroamState } from "@/lib/freeroam";
 import { completeLevel, noteTool, useAttempt } from "@/lib/progress";
-import type { Tool } from "@/lib/challenges";
+import { CHALLENGES, challengePassed, type Tool } from "@/lib/challenges";
 import { useTutorialExercises } from "./TutorialExercises";
 import LevelScreen from "./LevelScreen";
 import FreeroamScene from "./FreeroamScene";
@@ -31,6 +31,8 @@ const TOOL_HELP: { tool: Tool; label: string; help: string }[] = [
   { tool: "rotate", label: "Drehen", help: "Katze schräg auf ihren Elternknoten" },
   { tool: "swap", label: "Tauschen", help: "Katze auf eine andere Katze" },
 ];
+
+const sameTree = (a?: TreeNode, b?: TreeNode): boolean => !a || !b ? a === b : a.value === b.value && sameTree(a.left, b.left) && sameTree(a.right, b.right);
 
 export default function FreeroamChallenge() {
   const { freeroamSeed } = useTutorialExercises();
@@ -121,21 +123,28 @@ export default function FreeroamChallenge() {
   }
 
   const [review, setReview] = useState(false);
+  // Stars already shown in this visit: the "geschafft" dialog only returns when the result improves.
+  const [shownStars, setShownStars] = useState(0);
   function check() {
     stopSearch();
-    recordCode(12, "AVL-Baum prüfen", [...ORDER_CODE, ...BALANCE_CODE, "nichtLeer ← Wurzel ≠ LEER", "gültig ← nichtLeer UND ordnung UND balanciert UND Ablage ist leer", "Levelabschluss ← gültig UND Änderungsverlauf ist nicht leer"], "check");
+    recordCode(12, "AVL-Baum prüfen", [...ORDER_CODE, ...BALANCE_CODE, "nichtLeer ← Wurzel ≠ LEER", "gültig ← nichtLeer UND ordnung UND balanciert UND Ablage ist leer", "Levelabschluss ← gültig UND Baum ≠ Ausgangsbaum"], "check");
     const imbalance = findImbalance(state.tree);
     const problems = [
       !state.tree && "Der Kratzbaum ist leer.",
       state.inventory.length > 0 && `Auf der Ablage ${state.inventory.length === 1 ? "wartet noch ein Ast" : `warten noch ${state.inventory.length} Äste`}.`,
       state.tree && !isSearchTree(state.tree) && `Die Suchbaumordnung ist verletzt: ${explainTree(state.tree)}`,
-      imbalance && `Katze ${imbalance.value} ist aus dem Gleichgewicht: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${imbalance.rightHeight - imbalance.leftHeight}. Eine passende Rotation hilft.`,
+      imbalance && `Katze ${imbalance.value} ist aus dem Gleichgewicht: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${signed(imbalance.rightHeight - imbalance.leftHeight)}. Eine passende Rotation hilft.`,
     ].filter(Boolean) as string[];
     setWarning(problems.length > 0);
     setReview(problems.length > 0);
-    // Freies Spiel counts as finished once the player built (changed) a valid AVL tree.
-    if (!problems.length && history.length) completeLevel(12);
-    setMessage(problems.length ? problems.join(" ") : `Perfekt! Dein Kratzbaum mit ${treeValues(state.tree).length} Katzen ist ein gültiger AVL-Baum: richtig sortiert und überall im Gleichgewicht. Die Katzen schnurren zufrieden.${history.length ? "" : " Für den Stern verändere ihn zuerst selbst und prüfe dann erneut."}`);
+    // Freies Spiel counts as finished once the player's own changes give a valid AVL tree:
+    // "Zurücksetzen" or undoing back to the start tree does not count as a change.
+    const changed = !sameTree(state.tree, initial.tree);
+    if (!problems.length && changed) {
+      const earned = challengePassed(CHALLENGES[12], attempt) ? 2 : 1;
+      if (earned > shownStars) { completeLevel(12); setShownStars(earned); }
+    }
+    setMessage(problems.length ? problems.join(" ") : `Perfekt! Dein Kratzbaum mit ${treeValues(state.tree).length} Katzen ist ein gültiger AVL-Baum: richtig sortiert und überall im Gleichgewicht. Die Katzen schnurren zufrieden.${changed ? "" : " Für den Stern verändere ihn zuerst selbst und prüfe dann erneut."}`);
   }
   function reset() {
     recordCode(12, "Baum zurücksetzen", ["Zustand ← Ausgangszustand", "// Bisheriger Zustand bleibt rückgängig machbar."]);
@@ -167,7 +176,7 @@ export default function FreeroamChallenge() {
       setWarning(false); setMessage("Letzten Schritt rückgängig gemacht.");
     }}
     devBackHref="/tutorial?part=11"
-    task={<TaskCard level={12} part={0}
+    task={<TaskCard usesBalance level={12} part={0}
       todo={!history.length ? "Verändere den Kratzbaum mit den Werkzeugen unten. Ist er ein gültiger AVL-Baum, klicke auf „Prüfen“."
         : tree && ordered && !imbalance && state.inventory.length === 0 ? "Dein Kratzbaum sieht gut aus. Klicke auf „Prüfen“!" : "Baue einen gültigen AVL-Baum und klicke dann auf „Prüfen“."}
       footer={<>

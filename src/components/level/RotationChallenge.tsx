@@ -3,7 +3,7 @@
 import { codeRotation, codeAttach } from "@/lib/pseudocode";
 
 import { useId, useState } from "react";
-import { explainTree, findImbalance, isSearchTree, type TreeNode } from "@/lib/search-tree";
+import { explainTree, findImbalance, isSearchTree, signed, type TreeNode } from "@/lib/search-tree";
 import { type LeftRotation, type BranchSide, type RotationDirection } from "@/lib/rotation";
 import { checkPart, completeLevel } from "@/lib/progress";
 import { useTutorialExercises } from "./TutorialExercises";
@@ -43,15 +43,18 @@ export default function RotationChallenge({ direction = "left", initialRound = 0
   const rotationRounds = direction === "left" ? exercises.rotationRounds : exercises.rightRotationRounds;
   const [round, setRound] = useState(initialRound);
   const [nextLevel, setNextLevel] = useState(false);
+  const [finished, setFinished] = useState(false);
+  // The last tree stays behind the "geschafft" dialog; its "Weiter" opens the next level.
   function next() {
     if (round < rotationRounds.length - 1) setRound(value => value + 1);
-    else { if (completeLevel(direction === "left" ? 7 : 8)) setNextLevel(true); }
+    else { if (completeLevel(direction === "left" ? 7 : 8)) setFinished(true); }
   }
   if (nextLevel) return direction === "left" ? <RotationChallenge direction="right" /> : <LeftRightRotationChallenge />;
-  return <RotationRound direction={direction} key={round} initialTree={rotationRounds[round]} round={round} onNext={next} onPrevious={() => setRound(value => value - 1)} />;
+  return <RotationRound direction={direction} key={round} initialTree={rotationRounds[round]} round={round} onNext={next} onPrevious={() => setRound(value => value - 1)}
+    onLevelContinue={finished ? () => setNextLevel(true) : undefined} />;
 }
 
-function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { direction: RotationDirection; initialTree: TreeNode; round: number; onNext: () => void; onPrevious: () => void }) {
+function RotationRound({ direction, initialTree, round, onNext, onPrevious, onLevelContinue }: { direction: RotationDirection; initialTree: TreeNode; round: number; onNext: () => void; onPrevious: () => void; onLevelContinue?: () => void }) {
   const decorationKey = useId();
   const info = rotationInfo(direction);
   const steps = tutorialSteps(direction, round);
@@ -84,11 +87,11 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
     if(!state.moves)issues.push("Es wurde keine Rotation ausgeführt.");
     for(const p of state.placements??[])if(p.actual!==p.expected||p.side!==info.attachSide)issues.push(`Der Ast wurde an Katze ${p.actual} eingesetzt. Er gehört ${info.attachName} an den früheren Drehpunkt ${p.expected}.`);
     if(!isSearchTree(state.tree))issues.push(explainTree(state.tree)!);
-    const imbalance=findImbalance(state.tree);if(imbalance)issues.push(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${imbalance.rightHeight-imbalance.leftHeight}.`);
+    const imbalance=findImbalance(state.tree);if(imbalance)issues.push(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${imbalance.rightHeight} − ${imbalance.leftHeight} = ${signed(imbalance.rightHeight-imbalance.leftHeight)}.`);
     if(checkPart(info.level,`rotation-${round}`,issues.length?[{tree:state.tree,title:`Baum ${round+1}`,why:issues.join(" "),shelf:state.shelf,showBalance:true}]:[]))onNext();
     else{setResult("error");setMessage(issues.join(" "));}
   }
-  return <LevelScreen pseudocodeEnabled level={info.level} title={info.title} tutorialAudioId={`${info.level}.${round + 1}` as import("@/lib/tutorial-audio").TutorialAudioId} tutorialSteps={steps} showTutorialInitially={round === 0} wideWorkspace
+  return <LevelScreen onLevelContinue={onLevelContinue} pseudocodeEnabled level={info.level} title={info.title} tutorialAudioId={`${info.level}.${round + 1}` as import("@/lib/tutorial-audio").TutorialAudioId} tutorialSteps={steps} showTutorialInitially={round === 0} wideWorkspace
     devBackHref={info.back} onDevBack={round > 0 ? onPrevious : undefined} onDevSkip={onNext} onConfirm={confirm} confirmDisabled={busy}
     undoDisabled={!history.length} onUndo={() => {
       if (!history.length) return;
@@ -96,7 +99,7 @@ function RotationRound({ direction, initialTree, round, onNext, onPrevious }: { 
       setSelected(undefined);
       setMessage("Letzten Schritt rückgängig gemacht. Du kannst erneut ziehen.");
     }}
-    task={<TaskCard level={info.level} part={round}
+    task={<TaskCard usesBalance level={info.level} part={round}
       todo={result === "error" && history.length ? "Mache den letzten Schritt mit „Rückgängig“ rückgängig und versuche es neu."
         : state.shelf ? <>Ziehe den Ast ab Katze <strong>{state.shelf.value}</strong> von der Ablage an den richtigen freien Platz.</>
           : state.moves === 0 ? <>Ziehe die {info.child} Kindkatze nach {info.drag} oben, bis die Rotation einrastet.</>

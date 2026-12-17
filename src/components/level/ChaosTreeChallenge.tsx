@@ -2,7 +2,7 @@
 import { recordCode, codeVisit, codeSwap, codeRotation, codeAttach } from "@/lib/pseudocode";
 
 import { useId, useEffect, useRef, useState } from "react";
-import { findImbalance, isSearchTree, swapTreeValues, traceSearch, type TreeNode } from "@/lib/search-tree";
+import { findImbalance, isSearchTree, signed, swapTreeValues, traceSearch, type TreeNode } from "@/lib/search-tree";
 import { liftLeftChild, liftRightChild, attachBranch, type BranchSide, type LeftRotation } from "@/lib/rotation";
 import { nodeFacts } from "@/lib/tutorial-exercises";
 import { checkPart, completeLevel, noteSwap } from "@/lib/progress";
@@ -111,7 +111,7 @@ export default function ChaosTreeChallenge({ initialPhase = "rotate" }: { initia
     const issues:string[]=[];
     if(state.shelf)issues.push(`Der Ast ab Katze ${state.shelf.value} liegt noch auf der Ablage.`);
     if(state.misplaced)issues.push(`Der Ast gehört ${sideName(state.misplaced.expectedSide)} an Katze ${state.misplaced.expected}, den Drehpunkt der Rotation.`);
-    if(imbalance)issues.push(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${imbalance.rightHeight-imbalance.leftHeight}.`);
+    if(imbalance)issues.push(`Katze ${imbalance.value} ist noch unausgeglichen: BF = ${signed(imbalance.rightHeight-imbalance.leftHeight)}.`);
     if(!checkPart(11,"balance",issues.length?[{tree:state.tree,title:"Kratzbaum ausgleichen",why:issues.join(" "),shelf:state.shelf,showBalance:true}]:[])){setError(true);setMessage(issues.join(" "));return;}
     setPhase("search"); setScene(value => value + 1);
     runSearch(state.tree, (found, searched) => {
@@ -147,7 +147,7 @@ export default function ChaosTreeChallenge({ initialPhase = "rotate" }: { initia
 
   if (nextLevel) return <FreeroamChallenge />;
   const inSwap = phase === "swap" || phase === "done";
-  const badges = Object.fromEntries(nodeFacts(tree).map(f => [f.node.value, `BF ${f.bf > 0 ? "+" : ""}${f.bf}`]));
+  const badges = Object.fromEntries(nodeFacts(tree).map(f => [f.node.value, `BF ${signed(f.bf)}`]));
   const balancedSearchFailed = phase === "search" && !searching;
 
   return <LevelScreen onLevelContinue={phase === "done" ? () => setNextLevel(true) : undefined} pseudocodeEnabled key={inSwap ? "swap" : "rotate"} level={11} title="Der Chaos-Kratzbaum" tutorialAudioId={inSwap ? "11.swap" : "11.rotate"} tutorialSteps={inSwap ? swapSteps(target) : rotateSteps(target)} wideWorkspace
@@ -165,7 +165,7 @@ export default function ChaosTreeChallenge({ initialPhase = "rotate" }: { initia
       }
     }}
     devBackHref="/tutorial?part=10.3" onDevSkip={() => { window.clearInterval(timer.current); setSearching(false); setPath([]); if (phase === "rotate" || phase === "search") setPhase("swap"); else setNextLevel(true); }}
-    task={<TaskCard level={11} part={inSwap ? 1 : 0}
+    task={<TaskCard usesBalance level={11} part={inSwap ? 1 : 0}
       todo={phase === "rotate" ? (error && history.length ? "Mache den Schritt mit „Rückgängig“ rückgängig und versuche es neu."
         : state.shelf ? <>Ziehe den Ast ab Katze <strong>{state.shelf.value}</strong> von der Ablage an den richtigen freien Platz.</>
           : state.rotations === 0 ? "Finde die unausgeglichene Katze und gleiche den Baum mit einer Rotation aus."
@@ -183,7 +183,6 @@ export default function ChaosTreeChallenge({ initialPhase = "rotate" }: { initia
       <CardMessage tone={error ? "error" : phase === "done" ? "success" : "info"}>{message}</CardMessage>
       {balancedSearchFailed && <button type="button" onClick={() => { setPath([]); setError(false); setScene(value => value + 1); setPhase("swap"); setMessage("Stelle die Suchbaumordnung durch Tauschen wieder her und klicke dann auf „Suchen“."); }}
         className={cardPrimary}>Was ist da los?</button>}
-      {phase === "done" && <button type="button" onClick={() => setNextLevel(true)} className={cardPrimary}>Weiter zu Level 12</button>}
     </>}
     side={phase === "rotate" ? <ShelfPanel empty={!state.shelf} /> : undefined}
   >

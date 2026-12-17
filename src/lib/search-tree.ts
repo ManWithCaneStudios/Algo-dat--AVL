@@ -1,5 +1,8 @@
 export type TreeNode = { value: number; left?: TreeNode; right?: TreeNode };
 
+/** A balance factor as shown to players: always with a typographic sign (+1, 0, −2). */
+export const signed = (bf: number) => `${bf > 0 ? "+" : bf < 0 ? "−" : ""}${Math.abs(bf)}`;
+
 export function treeHeight(node: TreeNode | undefined): number {
   return node ? 1 + Math.max(treeHeight(node.left), treeHeight(node.right)) : 0;
 }

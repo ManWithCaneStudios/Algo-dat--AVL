@@ -6,7 +6,7 @@ import { recordCode } from "@/lib/pseudocode";
 import { useId, useState } from "react";
 import type { TreeNode } from "@/lib/search-tree";
 import type { BranchSide } from "@/lib/rotation";
-import { changedCats, deleteKind, findNode, insertSpot, insertValue, replaceNode, replaceWithSuccessor, unbalancedCats } from "@/lib/tree-edit";
+import { changedCats, deleteKind, signed, findNode, insertSpot, insertValue, replaceNode, replaceWithSuccessor, unbalancedCats } from "@/lib/tree-edit";
 import { attachBranch } from "@/lib/rotation";
 import { checkPart, completeLevel } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
@@ -22,6 +22,7 @@ type Round = { tree?: TreeNode; value: number; followPath?: boolean; mark?: "cha
 type Snapshot = { tree?: TreeNode; mode: EditMode; path: number[]; marked: number[]; gap?: number; boxValue?: number };
 
 const side = (value?: BranchSide) => value === "left" ? "links" : "rechts";
+const sideAdj = (value?: BranchSide) => value === "left" ? "linke" : "rechte";
 const list = (values: (string | number)[]) => values.length <= 1 ? String(values[0] ?? "") : `${values.slice(0, -1).join(", ")} und ${values.at(-1)}`;
 
 const LEVELS = {
@@ -75,10 +76,12 @@ export default function TreeEditChallenge({ kind, initialStep = 0 }: { kind: Edi
   const [step, setStep] = useState(initialStep);
   const [round, setRound] = useState(0);
   const [nextLevel, setNextLevel] = useState(false);
+  const [finished, setFinished] = useState(false);
+  // The last tree stays behind the "geschafft" dialog; its "Weiter" opens the next level.
   function next() {
     if (round < steps[step].length - 1) setRound(value => value + 1);
     else if (step < steps.length - 1) { setStep(value => value + 1); setRound(0); }
-    else { if (completeLevel(kind === "insert" ? 5 : 6)) setNextLevel(true); }
+    else { if (completeLevel(kind === "insert" ? 5 : 6)) setFinished(true); }
   }
   const hasPrevious = round > 0 || step > 0;
   function previous() {
@@ -87,10 +90,10 @@ export default function TreeEditChallenge({ kind, initialStep = 0 }: { kind: Edi
   }
   if (nextLevel) return kind === "insert" ? <TreeEditChallenge kind="delete" /> : <LeftRotationChallenge />;
   return <EditRound key={`${step}-${round}`} kind={kind} step={step} round={round} count={steps[step].length} data={steps[step][round]}
-        onNext={next} onPrevious={hasPrevious ? previous : undefined} />;
+        onNext={next} onPrevious={hasPrevious ? previous : undefined} onLevelContinue={finished ? () => setNextLevel(true) : undefined} />;
 }
 
-function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kind: EditKind; step: number; round: number; count: number; data: Round; onNext: () => void; onPrevious?: () => void }) {
+function EditRound({ kind, step, round, count, data, onNext, onPrevious, onLevelContinue }: { kind: EditKind; step: number; round: number; count: number; data: Round; onNext: () => void; onPrevious?: () => void; onLevelContinue?: () => void }) {
   const info = LEVELS[kind];
   const stepInfo = info.steps[step];
   const decorationKey = useId();
@@ -172,10 +175,10 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
     else if(before){const target=findNode(before,value)!;expected=target.left&&target.right?replaceWithSuccessor(before,value).tree:replaceNode(before,value,target.left??target.right);}
     const equal=(a:TreeNode|undefined,b:TreeNode|undefined):boolean=>!a||!b?a===b:a.value===b.value&&equal(a.left,b.left)&&equal(a.right,b.right);
     const issues:string[]=[];
-    if(!equal(state.tree,expected)||state.gap!==undefined)issues.push(kind==="insert"?`Katze ${value} wurde nicht am Ende ihres Suchpfads eingefügt. Richtig ist der freie ${side(spot.side)} Platz an Katze ${spot.parent}.`:`Katze ${value} sollte gelöscht werden. Bei einem Kind rückt das Kind mit seinem Ast nach; bei zwei Kindern der kleinste Wert im rechten Teilbaum.`);
+    if(!equal(state.tree,expected)||state.gap!==undefined)issues.push(kind==="insert"?`Katze ${value} wurde nicht am Ende ihres Suchpfads eingefügt. Richtig ist der freie ${sideAdj(spot.side)} Platz an Katze ${spot.parent}.`:`Katze ${value} sollte gelöscht werden. Bei einem Kind rückt das Kind mit seinem Ast nach; bei zwei Kindern der kleinste Wert im rechten Teilbaum.`);
     if(data.followPath&&(state.path.length!==spot.path.length||state.path.some((v,i)=>v!==spot.path[i])))issues.push(`Dein Suchpfad: ${state.path.join(" → ")||"leer"}. Richtig ist ${spot.path.join(" → ")}: kleinere Werte führen nach links, größere nach rechts.`);
     const changed=changedCats(before,expected),wanted=data.mark==="changed"?changed.map(c=>c.value):unbalancedCats(expected).map(c=>c.value);
-    if(data.mark){for(const cat of wanted.filter(v=>!state.marked.includes(v))){const c=changed.find(c=>c.value===cat);issues.push(data.mark==="changed"?`Katze ${cat} fehlt: BF vorher ${c?.before}, danach ${c?.after}.`:`Katze ${cat} fehlt: Ihr BF liegt außerhalb von −1 bis +1.`);}for(const cat of state.marked.filter(v=>!wanted.includes(v)))issues.push(`Katze ${cat} wurde zu Unrecht markiert.`);}
+    if(data.mark){for(const cat of wanted.filter(v=>!state.marked.includes(v))){const c=changed.find(c=>c.value===cat);issues.push(data.mark==="changed"?`Katze ${cat} fehlt: BF vorher ${c?signed(c.before):"?"}, danach ${c?signed(c.after):"?"}.`:`Katze ${cat} fehlt: Ihr BF liegt außerhalb von −1 bis +1.`);}for(const cat of state.marked.filter(v=>!wanted.includes(v)))issues.push(`Katze ${cat} wurde zu Unrecht markiert.`);}
     const right=checkPart(info.level,`edit-${step}-${round}`,issues.length?[{tree:state.tree,title:`${info.title} · Teil ${step+1}, Baum ${round+1}`,why:issues.join(" "),selected:state.marked,values:[...new Set([...wanted,...state.marked])],showBalance:!!data.mark,correct:data.mark?`Zu markieren: ${wanted.join(", ")||"keine Katze"}`:undefined}]:[]);
     if(right)onNext();
     else{setMessage(`${issues.join(" ")} Korrigiere es mit „Rückgängig“ und bestätige erneut.`);setTone("error");setDetails([]);}
@@ -192,12 +195,12 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
       : state.mode === "delete" ? "Katze in die Transportbox ziehen"
         : state.mode === "fill" ? "Welche Katze rückt auf den leeren Platz nach?"
           : state.mode === "mark" ? (data.mark === "changed" ? "Katzen mit verändertem Balancefaktor markieren" : "Katzen markieren, die die AVL-Regel verletzen")
-            : "Geschafft!";
+            : "Bereit zum Prüfen";
   const goal = kind === "insert"
     ? ["kleiner → links, größer → rechts. Die neue Katze sitzt dort, wo die Suche nach ihr endet.", "BF = Höhe rechts − Höhe links. Zulässig sind −1, 0 und +1.", "Ein BF unter −1 oder über +1 verletzt die AVL-Regel."][step]
     : ["Ohne Kinder bleibt der Platz einfach leer.", "Mit einem Kind rückt das Kind samt seinem ganzen Ast nach.", "Mit zwei Kindern rückt der Nachfolger nach: die kleinste Katze im rechten Teilbaum."][step];
 
-  return <LevelScreen pseudocodeEnabled level={info.level} title={info.title} tutorialAudioId={`${info.level}.${step + 1}` as import("@/lib/tutorial-audio").TutorialAudioId} tutorialSteps={[...stepInfo.steps]} showTutorialInitially={round === 0} wideWorkspace
+  return <LevelScreen onLevelContinue={onLevelContinue} pseudocodeEnabled level={info.level} title={info.title} tutorialAudioId={`${info.level}.${step + 1}` as import("@/lib/tutorial-audio").TutorialAudioId} tutorialSteps={[...stepInfo.steps]} showTutorialInitially={round === 0} wideWorkspace
     confirmLabel="Bestätigen" onConfirm={confirm} confirmDisabled={false}
     undoDisabled={!history.length} onUndo={() => {
       if (!history.length) return;
@@ -205,7 +208,7 @@ function EditRound({ kind, step, round, count, data, onNext, onPrevious }: { kin
       say("Letzten Schritt rückgängig gemacht.");
     }}
     devBackHref={info.back} onDevBack={onPrevious} onDevSkip={onNext}
-    task={<TaskCard level={info.level} part={step}
+    task={<TaskCard usesBalance={kind === "delete" || step > 0} level={info.level} part={step}
       todo={state.mode === "path" ? <>Klicke den Suchpfad für Katze <strong>{value}</strong> von der Wurzel an. Am Ende wartet ihr freier Platz.</>
         : state.mode === "place" ? <>Ziehe Katze <strong>{value}</strong> aus dem Korb auf ihren freien Platz (+).</>
           : state.mode === "delete" ? <>Ziehe Katze <strong>{value}</strong> in die Transportbox.</>

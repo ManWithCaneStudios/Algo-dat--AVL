@@ -5,7 +5,6 @@ import { findNode } from "@/lib/tree-edit";
 import { recordCode } from "@/lib/pseudocode";
 
 import { useState } from "react";
-import Link from "next/link";
 import { getSearchPath } from "@/lib/search-tree";
 import { checkPart, completeLevel } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
@@ -19,9 +18,8 @@ const steps = [
   "Die Katzen sind nun ordentlich einsortiert. Jetzt müssen wir lernen, sie schnell wiederzufinden. Suche die vorgegebene Zahl im Suchbaum und folge dabei dem richtigen Pfad.",
   "Jetzt wirst du versuchen, eine bestimmte Katze so zu finden, wie es auch ein Computer tun würde. Dazu gehst du Schritt für Schritt durch den Suchbaum. Beginne bei der Wurzel, also der obersten Katze.",
   "Bei jedem Knoten entscheidest du, ob du nach links oder nach rechts weitergehen musst: Ist die gesuchte Zahl kleiner als die aktuelle Zahl, gehst du zum linken Kind. Ist sie größer, gehst du zum rechten Kind. Sind beide Zahlen gleich, hast du die Katze gefunden und die Suche endet.",
-  "Wähle die Katzen auf deinem Weg in der richtigen Reihenfolge aus. Am Ziel klickst du auf „Nächster Baum“, beim letzten Baum auf „Pfad prüfen“. Erst dann prüfen wir den gesamten Pfad. Falls du falsch abgebogen bist, kannst du mit „Rückgängig“ einen Schritt zurücknehmen.",
+  "Wähle die Katzen auf deinem Weg in der richtigen Reihenfolge aus. Am Ziel klickst du auf „Nächster Baum“, beim letzten Baum auf „Pfad prüfen“. Dabei prüfen wir jedes Mal den ganzen Pfad dieses Baums. Falls du falsch abgebogen bist, kannst du mit „Rückgängig“ einen Schritt zurücknehmen.",
 ];
-const buttonClass = "rounded-2xl border-2 border-line bg-cream-light px-6 py-3 text-lg font-bold transition hover:border-forest hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest";
 
 export default function SearchPathChallenge() {
   const { pathChallenges } = useTutorialExercises();
@@ -77,16 +75,9 @@ export default function SearchPathChallenge() {
       </>}
     >
       <div className="challenge-workspace">
-        {complete ? <div className="challenge-result text-center" role="status">
-          <p className="text-5xl" aria-hidden="true">✓</p>
-          <h2 className="text-3xl font-extrabold">Level 1 abgeschlossen!</h2>
-          <p>Du erkennst Suchbäume, findest falsch platzierte Katzen und verfolgst den Suchalgorithmus von der Wurzel bis zum Ziel.</p>
-          <button type="button" className={buttonClass} onClick={() => setNextLevel(true)}>Weiter zu Level 2</button>
-          <button type="button" className={buttonClass} onClick={() => { setRound(0); setPath([]); setError(""); setComplete(false); }}>1.3 wiederholen</button>
-          <Link href="/kapitel" className={buttonClass}>Zur Levelauswahl</Link>
-        </div> : <div className="challenge-tree" key={round}>
-          <SearchTree tree={tree} onSelectNode={select} pathValues={path} selectedValue={current} />
-        </div>}
+        <div className="challenge-tree" key={round}>
+          <SearchTree tree={tree} onSelectNode={complete ? undefined : select} pathValues={path} selectedValue={current} />
+        </div>
       </div>
     </LevelScreen>
   );

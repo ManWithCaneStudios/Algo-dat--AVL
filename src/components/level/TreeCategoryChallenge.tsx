@@ -3,7 +3,6 @@ import ErrorReview from "./ErrorReview";
 import { recordCode, ORDER_CODE, BALANCE_CODE } from "@/lib/pseudocode";
 
 import { useState } from "react";
-import Link from "next/link";
 import { classifyTree, explainCategory, type TreeCategory } from "@/lib/search-tree";
 import { completeLevel, noteMistake } from "@/lib/progress";
 import LevelScreen from "./LevelScreen";
@@ -26,7 +25,6 @@ const steps = [
   "Stimmt die Ordnung, prüfst du die Höhen. Bei einem „Gültigen AVL-Baum“ unterscheiden sich die Höhen des linken und rechten Teilbaums an jeder Katze um höchstens eine Ebene. Wird diese Grenze irgendwo überschritten, ist es ein „Unausgeglichener Suchbaum“.",
   "Wähle für jeden der fünf Bäume die passende Kategorie. Nach deiner Auswahl erscheint direkt der nächste Baum. Mit „Rückgängig“ korrigierst du die letzte Zuordnung. Nach allen fünf Antworten klickst du auf „Bestätigen“.",
 ];
-const buttonClass = "rounded-2xl border-2 border-line bg-cream-light px-5 py-3 font-bold transition hover:border-forest hover:bg-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-forest";
 
 export default function TreeCategoryChallenge() {
   const { categoryTrees } = useTutorialExercises();
@@ -67,7 +65,7 @@ export default function TreeCategoryChallenge() {
     </>}
   >
     <div className="challenge-workspace">
-      {phase === "answering" ? <>
+      {phase !== "review" ? <>
         <div className="challenge-tree" key={current}><SearchTree tree={categoryTrees[current]} /></div>
         {!finished && <div className="row-start-3 flex flex-wrap justify-center gap-[max(8px,calc(20*var(--u)))]" role="group" aria-label="Baumkategorien">
           {categories.map(category => <button key={category.value} type="button" title={category.hint}
@@ -75,14 +73,7 @@ export default function TreeCategoryChallenge() {
             {category.title}
           </button>)}
         </div>}
-      </> : phase === "review" ? <ErrorReview cases={categoryTrees.flatMap((tree,index)=>answers[index]===classifyTree(tree)?[]:[{tree,title: `Baum ${index+1}`,choice: labels[answers[index]],correct: labels[classifyTree(tree)],why: explainCategory(tree),showBalance:true}])} onRetry={reset} /> : <div className="challenge-result text-center" role="status">
-        <p className="text-5xl" aria-hidden="true">✓</p>
-        <h2 className="text-3xl font-extrabold">Alle fünf richtig eingeordnet!</h2>
-        <p>Du unterscheidest jetzt Suchbaumordnung und Höhenbalance. Ein AVL-Baum erfüllt beide Bedingungen.</p>
-        <button type="button" className={buttonClass} onClick={() => setNextLevel(true)}>Weiter zu Level 4</button>
-        <button type="button" className={buttonClass} onClick={reset}>Level 3 wiederholen</button>
-        <Link href="/kapitel" className={buttonClass}>Zur Levelauswahl</Link>
-      </div>}
+      </> : <ErrorReview cases={categoryTrees.flatMap((tree,index)=>answers[index]===classifyTree(tree)?[]:[{tree,title: `Baum ${index+1}`,choice: labels[answers[index]],correct: labels[classifyTree(tree)],why: explainCategory(tree),showBalance:true}])} onRetry={reset} onClose={()=>setPhase("answering")} />}
     </div>
   </LevelScreen>;
 }

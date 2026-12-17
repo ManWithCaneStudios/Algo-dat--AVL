@@ -1,6 +1,5 @@
 "use client";
 import { noteMistake } from "@/lib/progress";
-import ResultDialog from "./ResultDialog";
 import ErrorReview from "./ErrorReview";
 import { recordCode, ORDER_CODE } from "@/lib/pseudocode";
 
@@ -23,7 +22,7 @@ const steps = [
 export default function FindErrorChallenge() {
   const { errorTrees } = useTutorialExercises();
   const [answers, setAnswers] = useState<number[][]>([]);
-  const [phase, setPhase] = useState<"answering" | "review" | "complete">("answering");
+  const [phase, setPhase] = useState<"answering" | "review">("answering");
   const [nextTask, setNextTask] = useState(false);
   const [selection, setSelection] = useState<number[]>([]);
   const [history, setHistory] = useState<number[][]>([]);
@@ -65,7 +64,7 @@ export default function FindErrorChallenge() {
     <LevelScreen level={1} title="Fehler finden" tutorialAudioId={"1.2"} tutorialSteps={steps} wideWorkspace
       devBackHref="/tutorial?part=1.1" onDevSkip={() => setNextTask(true)}
       onUndo={undo}
-      undoDisabled={(answers.length === 0 && history.length === 0) || phase === "complete"}
+      undoDisabled={answers.length === 0 && history.length === 0}
       onConfirm={() => {
         if (!finished || phase !== "answering") return;
         recordCode(1, "Fehlerauswahl prüfen", [...ORDER_CODE, "Vergleiche Auswahl mit allen Knoten, die ihre Vorfahrengrenzen verletzen"], "check");
@@ -75,7 +74,7 @@ export default function FindErrorChallenge() {
       }}
       confirmDisabled={!finished || phase !== "answering"}
       task={<TaskCard level={1} part={1} title="Fehler finden"
-        todo={phase === "complete" ? "Alle Fehler gefunden! Weiter zu 1.3." : phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine Auswahl mit „Bestätigen“." : <>Klicke alle Katzen an, die falsch sitzen. Dann „{current === errorTrees.length - 1 ? "Auswahl übernehmen" : "Nächster Baum"}“.</>}
+        todo={phase === "review" ? "Lies die Erklärungen und versuche es noch einmal." : finished ? "Prüfe deine Auswahl mit „Bestätigen“." : <>Klicke alle Katzen an, die falsch sitzen. Dann „{current === errorTrees.length - 1 ? "Auswahl übernehmen" : "Nächster Baum"}“.</>}
         rule="Prüfe auch die Vorfahren: Die Regel gilt für den ganzen Teilbaum." />}
       controls={<>
         <TreeProgress current={Math.min(answers.length + 1, errorTrees.length)} total={errorTrees.length} />
@@ -91,7 +90,6 @@ export default function FindErrorChallenge() {
         </>}
         {phase === "answering" && finished && <p role="status">Alle fünf Bäume sind bearbeitet. Prüfe deine Auswahl mit „Bestätigen“.<span className="mt-1 block text-[0.85em] text-ink/70">Mit „Rückgängig“ kannst du deine letzte Auswahl korrigieren.</span></p>}
         {phase === "review" && <p role="status">{correct} von 5 richtig. Die Erklärungen stehen beim Baum.</p>}
-        {phase === "complete" && <p role="status">Alle Fehler gefunden!</p>}
       </>}
     >
       <div className="challenge-workspace">
@@ -101,7 +99,7 @@ export default function FindErrorChallenge() {
               onSelectNode={finished ? undefined : toggle}
               selectedValues={finished ? answers[current] : selection} />
           </div>
-        </> : phase === "review" ? <ErrorReview cases={errorTrees.flatMap(({tree,wrongValues},i)=>isCorrect(answers[i],i)?[]:[{tree,title: `Baum ${i+1}`,selected:answers[i],values:[...new Set([...wrongValues,...answers[i].filter(v=>!wrongValues.includes(v))])],choice:answers[i].join(", ")||"Keine Katze",correct:wrongValues.join(", "),why:findTreeErrors(tree).map(error=>error.explanation).join(" ")}])} onRetry={reset} /> : <ResultDialog won title="Alle Fehler gefunden!" text="Du hast in allen fünf Bäumen die falsch sitzenden Katzen erkannt. Als Nächstes verfolgst du einen Suchpfad." onContinue={()=>setNextTask(true)} />}
+        </> : <ErrorReview cases={errorTrees.flatMap(({tree,wrongValues},i)=>isCorrect(answers[i],i)?[]:[{tree,title: `Baum ${i+1}`,selected:answers[i],values:[...new Set([...wrongValues,...answers[i].filter(v=>!wrongValues.includes(v))])],choice:answers[i].join(", ")||"Keine Katze",correct:wrongValues.join(", "),why:findTreeErrors(tree).map(error=>error.explanation).join(" ")}])} onRetry={reset} onClose={()=>setPhase("answering")} />}
       </div>
     </LevelScreen>
   );

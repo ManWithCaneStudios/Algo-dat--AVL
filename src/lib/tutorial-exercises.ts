@@ -53,7 +53,7 @@ const insertTemplates: EditTemplate[][] = [
   // 5.3 Extreme cases: one new cat breaks the AVL rule, up to the root.
   [
     { tree: t(30, t(20, t(10))), value: 10, mark: "unbalanced" },
-    { tree: t(40, t(20, t(10, t(5)))), value: 5, mark: "unbalanced" },
+    { tree: t(40, t(20, t(10, t(5))), t(50)), value: 5, mark: "unbalanced" },
   ],
 ];
 
@@ -67,13 +67,13 @@ const deleteTemplates: EditTemplate[][] = [
   // 6.2 One child moves up with its whole branch.
   [
     { tree: t(20, t(10), t(30, undefined, t(40))), value: 30 },
-    { tree: t(40, t(20, t(10, undefined, t(15)))), value: 10, mark: "changed" },
+    { tree: t(40, t(20, t(10, undefined, t(15)), t(30)), t(60, undefined, t(70))), value: 10, mark: "changed" },
   ],
   // 6.3 Two children: the successor takes the seat. Never mirrored: the successor is always
   // found on the right, so a mirrored tree would turn the deep successor into a harmless leaf.
   [
     { tree: t(20, t(10), t(30, t(25), t(40))), value: 30, noMirror: true },
-    { tree: t(50, t(30, t(20), t(40, t(35)))), value: 30, mark: "changed", noMirror: true },
+    { tree: t(50, t(30, t(20), t(40, t(35))), t(70, t(60))), value: 30, mark: "changed", noMirror: true },
   ],
 ];
 

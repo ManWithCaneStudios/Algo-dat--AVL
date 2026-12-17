@@ -19,8 +19,10 @@ export function hintsFor(id?: TutorialAudioId): string[] {
  "12":["Einfügen: Katze aus dem Korb auf einen freien Platz ziehen. Löschen: Katze in die Transportbox ziehen.","Suchen: Zahl über die Lupe eingeben. Tauschen: eine Katze auf eine andere ziehen.","Rotieren: Kindkatze schräg auf ihren Elternknoten ziehen. Äste auf der Ablage anschließend als Ganzes einsetzen.","Prüfen kontrolliert Ordnung und Balance. Rückgängig, Zurücksetzen und Neuer Baum helfen beim Experimentieren.","Klick-Alternative: Katze, Korb oder Ast auswählen, dann das Ziel anklicken. Pfeil nach oben dreht eine ausgewählte Katze."]};
  // Ways to work without dragging; shown as the last hint wherever cats are moved.
  const edit=(target:string)=>`Statt zu ziehen: erst die Katze anklicken, dann das Ziel. Tastatur: Katze mit Tab wählen und Enter drücken, danach ${target} ebenso.`;
+ const remove=(fill:boolean)=>`Statt zu ziehen: erst die Katze anklicken, dann die Transportbox.${fill?" Zum Nachrücken genügt ein Klick auf die Katze, die nachrücken soll.":""} Tastatur: mit Tab wählen, Enter drücken.`;
  const rotate=(arrows:string)=>`Tastatur: Kindkatze fokussieren, dann ${arrows} oder Enter. Ast: mit Tab einen freien Platz wählen, Enter.`;
- if(/^[56]\./.test(key)&&tips[key])return [...tips[key],edit(key.startsWith("5")?"den freien Platz":"Transportbox oder Lücke")];
+ if(/^5\./.test(key)&&tips[key])return [...tips[key],edit("den freien Platz")];
+ if(/^6\./.test(key)&&tips[key])return [...tips[key],remove(key!=="6.1")];
  if(tips[key])return tips[key];
  const level=Number(key.split('.')[0]);
  if(level===7||level===8){const left=level===7;return [left?"Hier hilft eine Linksrotation: Greife die rechte Kindkatze und ziehe sie nach links oben.":"Hier hilft eine Rechtsrotation: Greife die linke Kindkatze und ziehe sie nach rechts oben.","Der Elternknoten ist der Drehpunkt. Ziehe weit genug und lass los; ein kurzer Zug gleitet zurück. Pro Baum reicht eine Rotation.","Wartet ein innerer Ast auf der Ablage, gehört er an den frei gewordenen Platz des bisherigen Elternknotens. Bestätige erst danach.",rotate(left?"←":"→")];}

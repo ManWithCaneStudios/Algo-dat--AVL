@@ -228,8 +228,8 @@ export default function LevelScreen({
 
       {codeOpen && <PseudocodePanel events={codeEvents} onClose={() => setCodeOpen(false)} />}
 
-      {/* Aktionen */}
-      <div className="mx-4 my-5 flex justify-center gap-[max(12px,calc(38*var(--u)))] lg:absolute lg:inset-x-0 lg:bottom-[calc(42*var(--u))] lg:m-0">
+      {/* Aktionen: auf großen Bildschirmen spannt die Zeile die ganze Breite; nur ihre Knöpfe fangen Klicks ab */}
+      <div className="mx-4 my-5 flex justify-center gap-[max(12px,calc(38*var(--u)))] lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-[calc(42*var(--u))] lg:m-0 *:pointer-events-auto">
         <button
           type="button"
           onClick={() => { noteUndo(level); onUndo?.(); }}

@@ -4,6 +4,7 @@ import { Check, Star, X } from "lucide-react";
 import { CHALLENGES, challengeStatus } from "@/lib/challenges";
 import { levelInfo } from "@/lib/levels";
 import { useAttempt, useProgress } from "@/lib/progress";
+import { useSettings } from "@/lib/settings";
 
 type TaskCardProps = {
   level: number;
@@ -17,6 +18,8 @@ type TaskCardProps = {
   rule?: React.ReactNode;
   /** Secondary information, shown after the rule */
   footer?: React.ReactNode;
+  /** The task works with balance factors: says so when they are hidden in the settings */
+  usesBalance?: boolean;
 };
 
 function StarIcon({ filled, className = "" }: { filled: boolean; className?: string }) {
@@ -68,13 +71,15 @@ function StarGoals({ level, part }: { level: number; part: number }) {
  * (blush box), a divider and below it the two stars of the level. Progress and controls live in
  * the control card underneath the panel.
  */
-export default function TaskCard({ level, part, title, todo, rule, footer }: TaskCardProps) {
+export default function TaskCard({ level, part, title, todo, rule, footer, usesBalance = false }: TaskCardProps) {
+  const { showBalance } = useSettings();
   return (
     <div className="flex min-h-full flex-col gap-[0.7em] text-[max(14px,calc(21*var(--u)))] leading-snug">
       <p className="text-[0.85em] font-extrabold leading-tight text-forest">{level}.{part + 1} · {title ?? levelInfo(level).parts[part]}</p>
       <div className="font-semibold" aria-live="polite">{todo}</div>
       {rule && <div className="rounded-[max(12px,calc(22*var(--u)))] bg-[#f1e6d8] px-[0.9em] py-[0.7em] text-[0.9em]"><strong>Merke: </strong>{rule}</div>}
       {footer}
+      {usesBalance && !showBalance && <p className="text-[0.82em] leading-snug text-ink/70">Die Balancefaktoren sind in den Einstellungen ausgeblendet. Rechne sie bei Bedarf selbst aus: BF = Höhe rechts − Höhe links.</p>}
       <hr aria-hidden="true" className="mx-[0.4em] my-[0.2em] h-[3px] shrink-0 rounded-full border-0 bg-[#c9ceb7]" />
       <StarGoals level={level} part={part} />
     </div>

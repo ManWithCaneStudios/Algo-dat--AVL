@@ -125,4 +125,4 @@ export function unbalancedCats(tree: TreeNode | undefined): { value: number; bf:
   return [...balanceBySeat(tree).values()].filter(seat => Math.abs(seat.bf) > 1);
 }
 
-export const signed = (bf: number) => `${bf > 0 ? "+" : bf < 0 ? "−" : ""}${Math.abs(bf)}`;
+export { signed } from "./search-tree";

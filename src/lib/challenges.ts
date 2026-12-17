@@ -18,21 +18,22 @@ export const EMPTY_ATTEMPT: Attempt = { mistakes: 0, undos: 0, swaps: 0, tools: 
 
 export type Challenge = { title: string; text: string; /** First star, if not just "Level abschließen" */ goal?: string; maxMistakes?: number; maxUndos?: number; maxSwaps?: number; tools?: Tool[] };
 
-const firstTry = { title: "Erster Anlauf", text: "Gleiche jeden Baum aus, ohne „Rückgängig“ zu benutzen.", maxUndos: 0 };
-const knick = { title: "Knick-Profi", text: "Löse jeden Knick, ohne „Rückgängig“ zu benutzen.", maxUndos: 0 };
+// A wrong "Bestätigen" costs the star just like "Rückgängig": the first attempt has to be right.
+const firstTry = { title: "Erster Anlauf", text: "Gleiche jeden Baum beim ersten Bestätigen richtig aus, ohne „Rückgängig“.", maxMistakes: 0, maxUndos: 0 };
+const knick = { title: "Knick-Profi", text: "Löse jeden Knick beim ersten Bestätigen richtig, ohne „Rückgängig“.", maxMistakes: 0, maxUndos: 0 };
 
 export const CHALLENGES: Record<number, Challenge> = {
   1: { title: "Scharfer Blick", text: "Löse alle drei Teile ohne einen einzigen Fehler.", maxMistakes: 0 },
   2: { title: "Ein Tausch genügt", text: "Repariere den Kratzbaum mit nur einem Tausch.", maxSwaps: 1 },
   3: { title: "Auf den ersten Blick", text: "Ordne alle fünf Bäume beim ersten Prüfen richtig ein.", maxMistakes: 0 },
-  4: { title: "Rechenprofi", text: "Rechne alle drei Bäume ohne Korrektur.", maxMistakes: 0 },
+  4: { title: "Rechenprofi", text: "Bestätige alle drei Bäume beim ersten Mal richtig.", maxMistakes: 0 },
   5: { title: "Treffsicher", text: "Setze jede Katze ohne Fehlversuch ein und markiere richtig.", maxMistakes: 0 },
   6: { title: "Sauberer Umzug", text: "Lass jede Katze ohne Fehlversuch ausziehen und nachrücken.", maxMistakes: 0 },
   7: firstTry,
   8: firstTry,
   9: knick,
   10: knick,
-  11: { title: "Chaos im Griff", text: "Ohne „Rückgängig“ ausgleichen und mit nur einem Tausch reparieren.", maxUndos: 0, maxSwaps: 1 },
+  11: { title: "Chaos im Griff", text: "Ohne Fehler und ohne „Rückgängig“ ausgleichen, dann mit nur einem Tausch reparieren.", maxMistakes: 0, maxUndos: 0, maxSwaps: 1 },
   12: { goal: "Gültigen AVL-Baum prüfen", title: "Werkzeugkasten", text: "Benutze alle fünf Werkzeuge und prüfe danach einen gültigen AVL-Baum.", tools: TOOLS.map(item => item.tool) },
 };
 

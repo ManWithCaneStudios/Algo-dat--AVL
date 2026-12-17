@@ -22,6 +22,8 @@ type SearchTreeProps = {
   errorValues?: number[];
   nodeBadges?: Record<number, string>;
   nodePopover?: { value: number; content: ReactNode };
+  /** Every cat looks the same, so the body shape does not give away the balance factor. */
+  neutralCats?: boolean;
 };
 
 function NodePopover({ svgRef, value, children }: { svgRef: RefObject<SVGSVGElement | null>; value: number; children: ReactNode }) {
@@ -102,8 +104,10 @@ function LiquidFill({ width, height, active, delay = 0, duration = 325, radius =
   </g>;
 }
 
-export default function SearchTree({ naturalSize = false, geometry = "search", decorationKey, tree, onSelectNode, selectedValue, selectedValues, pathValues = [], onSwapNodes, interactionDisabled = false, errorValues = [], nodeBadges, nodePopover }: SearchTreeProps) {
+export default function SearchTree({ naturalSize = false, geometry = "search", decorationKey, tree, onSelectNode, selectedValue, selectedValues, pathValues = [], onSwapNodes, interactionDisabled = false, errorValues = [], nodeBadges, nodePopover, neutralCats = false }: SearchTreeProps) {
   const patternId = useId().replaceAll(":", "");
+  // The cat artwork follows the balance factor (slim / medium / round) unless it must stay neutral.
+  const look = (node: TreeNode) => neutralCats ? 0 : treeHeight(node.right) - treeHeight(node.left);
   const svgRef = useRef<SVGSVGElement>(null);
   const [clicked, setClicked] = useState<{ tree: TreeNode; externalValue: number | undefined; value: number }>();
   type DragState = { value: number; startX: number; startY: number; dx: number; dy: number; moved: boolean; over?: number };
@@ -265,10 +269,10 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
           }}
         >
           <rect x={x - 60} y={y - 143} width="120" height="146" fill="transparent" />
-          <image className="tree-cat-outline" aria-hidden="true" pointerEvents="none" filter={`url(#${patternId}-selected)`} transform={`translate(0 ${catSpriteOffset(treeHeight(node.right) - treeHeight(node.left))})`} href={catSprite(treeHeight(node.right) - treeHeight(node.left))} x={x - 56} y={y - 140} width="112" height="142" preserveAspectRatio="xMidYMax meet" />
-          <image className="tree-cat-sprite" transform={`translate(0 ${catSpriteOffset(treeHeight(node.right) - treeHeight(node.left))})`} href={catSprite(treeHeight(node.right) - treeHeight(node.left))} x={x - 56} y={y - 140} width="112" height="142" preserveAspectRatio="xMidYMax meet" />
+          <image className="tree-cat-outline" aria-hidden="true" pointerEvents="none" filter={`url(#${patternId}-selected)`} transform={`translate(0 ${catSpriteOffset(look(node))})`} href={catSprite(look(node))} x={x - 56} y={y - 140} width="112" height="142" preserveAspectRatio="xMidYMax meet" />
+          <image className="tree-cat-sprite" transform={`translate(0 ${catSpriteOffset(look(node))})`} href={catSprite(look(node))} x={x - 56} y={y - 140} width="112" height="142" preserveAspectRatio="xMidYMax meet" />
           {/* The gold loop visibly connects the number tag to the scarf. */}
-          <g transform={`translate(0 ${catTagOffset(treeHeight(node.right) - treeHeight(node.left))})`}><circle className="tree-cat-pendant" cx={x - 2} cy={y - 45} r="14" fill="#fff8e9" stroke="#2f4a3b" strokeWidth="1.7" />
+          <g transform={`translate(0 ${catTagOffset(look(node))})`}><circle className="tree-cat-pendant" cx={x - 2} cy={y - 45} r="14" fill="#fff8e9" stroke="#2f4a3b" strokeWidth="1.7" />
           <rect x={x - 4.5} y={y - 65} width="5" height="10" rx="2.5" fill="#e9b52b" stroke="#6b4618" strokeWidth="1.2" />
           <text
             x={x - 2} y={y - 44}
@@ -277,8 +281,8 @@ export default function SearchTree({ naturalSize = false, geometry = "search", d
             fontWeight="800" fill="#263d31"
             style={{ fontVariantNumeric: "tabular-nums" }}
           >{node.value}</text></g>
-          {errorValues.includes(node.value) && <ellipse cx={x} cy={y + catErrorRing(treeHeight(node.right) - treeHeight(node.left)).cy} rx={catErrorRing(treeHeight(node.right) - treeHeight(node.left)).rx} ry={catErrorRing(treeHeight(node.right) - treeHeight(node.left)).ry} fill="#b84d32" fillOpacity=".07" stroke="#ad493b" strokeWidth="3" pointerEvents="none" />}
-          {errorValues.includes(node.value) && <circle cx={x + catErrorRing(treeHeight(node.right) - treeHeight(node.left)).rx * Math.SQRT1_2} cy={y + catErrorRing(treeHeight(node.right) - treeHeight(node.left)).cy - catErrorRing(treeHeight(node.right) - treeHeight(node.left)).ry * Math.SQRT1_2} r="7" fill="#b84d32" stroke="#fff8e9" strokeWidth="2" />}
+          {errorValues.includes(node.value) && <ellipse cx={x} cy={y + catErrorRing(look(node)).cy} rx={catErrorRing(look(node)).rx} ry={catErrorRing(look(node)).ry} fill="#b84d32" fillOpacity=".07" stroke="#ad493b" strokeWidth="3" pointerEvents="none" />}
+          {errorValues.includes(node.value) && <circle cx={x + catErrorRing(look(node)).rx * Math.SQRT1_2} cy={y + catErrorRing(look(node)).cy - catErrorRing(look(node)).ry * Math.SQRT1_2} r="7" fill="#b84d32" stroke="#fff8e9" strokeWidth="2" />}
           {nodeBadges?.[node.value] && <g pointerEvents="none">
             {(badgePositions.get(node.value)!.x!==x||badgePositions.get(node.value)!.y!==y+22)&&<path d={`M${x} ${y+19} L${badgePositions.get(node.value)!.x} ${badgePositions.get(node.value)!.y}`} fill="none" stroke="#a7b6a1" strokeWidth="1" />}
             <g transform={`translate(${badgePositions.get(node.value)!.x} ${badgePositions.get(node.value)!.y})`}>

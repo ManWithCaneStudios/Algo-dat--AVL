@@ -1,6 +1,7 @@
-import { BookOpen, LogOut, Play, Settings } from "lucide-react";
+import { BookOpen, LogOut, Settings } from "lucide-react";
 import CatTreeScene from "@/components/CatTreeScene";
 import MenuButton from "@/components/MenuButton";
+import StartButton from "@/components/StartButton";
 
 export default function Home() {
   return (
@@ -18,7 +19,7 @@ export default function Home() {
           aria-label="Hauptmenü"
           className="mt-[calc(var(--menu-title)*0.5)] flex flex-col gap-(--btn-gap)"
         >
-          <MenuButton href="/tutorial" label="Starten" icon={Play} primary />
+          <StartButton />
           <MenuButton href="/kapitel" label="Kapitel" icon={BookOpen} />
           <MenuButton href="/einstellungen" label="Einstellungen" icon={Settings} />
           <MenuButton href="/beenden" label="Beenden" icon={LogOut} />
